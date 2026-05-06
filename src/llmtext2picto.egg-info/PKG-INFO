@@ -2,10 +2,9 @@ Metadata-Version: 2.4
 Name: llmtext2picto
 Version: 0.1.0
 Summary: Add your description here
-Requires-Python: >=3.11
+Requires-Python: ==3.11.*
 Description-Content-Type: text/markdown
 Requires-Dist: datasets>=4.8.4
-Requires-Dist: fasttext>=0.9.3
 Requires-Dist: fire>=0.7.1
 Requires-Dist: instanttensor>=0.1.8
 Requires-Dist: jsonschema>=4.26.0

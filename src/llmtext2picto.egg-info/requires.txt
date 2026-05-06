@@ -1,5 +1,4 @@
 datasets>=4.8.4
-fasttext>=0.9.3
 fire>=0.7.1
 instanttensor>=0.1.8
 jsonschema>=4.26.0

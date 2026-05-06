@@ -182,7 +182,10 @@ def main(
         path = Path(__file__).resolve().parent
         model = str(path / "models" / model)
         print(f"Running in offline mode. Loading model from {model}")
-
+    if num_shards > 1:
+        print(f" Num shards: {num_shards}, shard: {shard}", file=sys.stderr)
+        base, ext = os.path.splitext(output_path)
+        output_path = f"{base}_{shard}.{ext}"
     def log(*args):
         if debug: print('DEBUG', *args, file=sys.stderr)
 
@@ -200,6 +203,7 @@ def main(
         instances = Dataset.from_parquet(dataset_path)
     elif dataset_path.endswith('.json'):
         instances = read_json(dataset_path)
+        instances = instances[shard::num_shards]  # shard interleaved
     else:
         instances = load_dataset(dataset_path, split=dataset_split).shard(num_shards, shard)
 

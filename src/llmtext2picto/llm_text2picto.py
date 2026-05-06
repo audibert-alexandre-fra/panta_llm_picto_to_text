@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 import re
 import json
 import sys
@@ -125,7 +126,7 @@ Input text (in {source_language}):
 - Compose multiple pictograms for a concept if none corresponds to the concept
 - If the text is a question, make sure a question mark is used
 - Do not replace or approximate numbers
-- Do not use the same pictogram twice consecutively
+- Only output each pictogram once, except if the same concept appears multiple times in the sentence.
 
 Output a single JSON list with the schema:
 {json.dumps(schemas["lemma+picto"])}
@@ -183,10 +184,17 @@ def main(
         reasoning: str = 'low', 
         reasoning_parser: str = 'gpt-oss', 
         backend: str = 'vllm',
+        offline: bool = False,
     ):
+    if offline:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        path = Path(__file__).resolve().parent
+        model = str(path / "models" / model)
+        print(f"Running in offline mode. Loading model from {model}")
+
     if num_shards > 1:
         base, ext = os.path.splitext(output_path)
-        output_path = f"{base}_{shard}.{ext}"
+        output_path = f"{base}_{shard}{ext}"
 
     def log(*args):
         """ Debug function"""
@@ -303,7 +311,7 @@ def main(
                 {"role": "user", "content": prompts["select_picto"] + json.dumps(candidates)},
             ] for instance, response_step1, candidates in zip(batch, responses, batch_infer)]
             # On extrait les reponses
-            responses = [r[1] for r in llm.inference_batch(messages, schemas["lemma+picto"], reasoning=reasoning)]
+            responses = [r[1] for r in llm.inference_batch(messages, schemas["lemma+picto"])]
             for instance, instance_id, response2, candidates in zip(batch, instance_ids, responses, batch_infer):
                 candidates_as_dict = {x['picto_id']: x for x in candidates}
                 log('selection', instance_id, response2)
@@ -327,11 +335,12 @@ def main(
                     print()
                 except Exception as e:
                     print(f"ERROR {instance_id}: {e}", file=sys.stderr)
+            
         except (json.JSONDecodeError, UnicodeDecodeError, AssertionError, jsonschema.exceptions.ValidationError) as e:
             print('ERROR for', instance_id, instance[text_column], file=sys.stderr)
             print('Last response', response, file=sys.stderr)
             traceback.print_exc()
-
+        break
         num += 1
         if num % save_every == 0:
             save(processed)
