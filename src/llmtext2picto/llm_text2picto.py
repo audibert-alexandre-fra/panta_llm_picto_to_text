@@ -330,9 +330,9 @@ def main(
                     log('final', instance_id, json.dumps(out, indent=2))
                     processed.append(out)
                     success += 1
-                    print(f"Original : {instance[text_column]}")
-                    print(f"Lemmas   : {out['tokens']}")
-                    print()
+                    # print(f"Original : {instance[text_column]}")
+                    # print(f"Lemmas   : {out['tokens']}")
+                    # print()
                 except Exception as e:
                     print(f"ERROR {instance_id}: {e}", file=sys.stderr)
             
@@ -340,7 +340,6 @@ def main(
             print('ERROR for', instance_id, instance[text_column], file=sys.stderr)
             print('Last response', response, file=sys.stderr)
             traceback.print_exc()
-        break
         num += 1
         if num % save_every == 0:
             save(processed)
