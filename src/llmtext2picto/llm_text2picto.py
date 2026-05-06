@@ -184,7 +184,7 @@ def main(
         reasoning: str = 'low', 
         reasoning_parser: str = 'gpt-oss', 
         backend: str = 'vllm',
-        offline: bool = False,
+        offline: bool = True,
     ):
     if offline:
         os.environ["HF_HUB_OFFLINE"] = "1"
