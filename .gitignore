@@ -1,0 +1,7 @@
+.venv/
+**/__pycache__/*
+src/llmtext2picto/models/*
+src/llmtext2picto/model/*
+**.json
+**.parquet
+*.pt

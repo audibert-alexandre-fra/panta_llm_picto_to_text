@@ -1,0 +1,18 @@
+[project]
+name = "llmtext2picto"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "datasets>=4.8.4",
+    "fasttext>=0.9.3",
+    "fire>=0.7.1",
+    "instanttensor>=0.1.8",
+    "jsonschema>=4.26.0",
+    "sentence-transformers>=5.4.1",
+    "vllm>=0.19.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

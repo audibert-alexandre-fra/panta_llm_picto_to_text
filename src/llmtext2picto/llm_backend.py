@@ -1,0 +1,444 @@
+import sys
+import re
+import json
+from vllm import SamplingParams
+from vllm.sampling_params import StructuredOutputsParams
+
+
+class ReasoningParser:
+    def get_stop_token_ids(self):
+        raise NotImplemented
+
+    def from_prompt(self, prompt):
+        return self.from_messages([{'role': 'user', 'content': prompt}])
+
+    def from_messages(self, messages, *args, **kwargs):
+        raise NotImplemented
+
+    def to_result(self, generated_ids):
+        raise NotImplemented
+
+    def get_grammar(self, schema, max_reasoning):
+        raise NotImplemented
+
+    @classmethod
+    def for_name(cls, name, tokenizer):
+        if name == 'chatml': return ChatMLParser(tokenizer)
+        elif name == 'gpt-oss': return GptOssParser(tokenizer)
+        elif name == 'gemma4': return Gemma4Parser(tokenizer)
+        else: raise NotImplemented("Unsupported parser")
+
+class Gemma4Parser(ReasoningParser):
+    def __init__(self, tokenizer):
+        self.tokenizer = tokenizer
+        self.eos_token_ids = tokenizer.encode('<turn|>')
+
+    def get_stop_token_ids(self):
+        self.eos_token_ids
+
+    def from_messages(self, messages):
+        tokens = self.tokenizer.apply_chat_template(
+            messages,
+            add_generation_prompt=True,
+            tokenize=True,
+        )
+        #print(self.tokenizer.decode(tokens))
+        return tokens
+
+    def to_result(self, generated_ids):
+        boundary = self.tokenizer.encode('<channel|>')[0]
+        try:
+            reasoning_end = generated_ids.index(boundary)
+            #print([self.tokenizer.decode(x) for x in generated_ids[:10]])
+            reasoning = self.tokenizer.decode(generated_ids[:reasoning_end], skip_special_tokens=True)
+            response = self.tokenizer.decode(generated_ids[reasoning_end + 1:], skip_special_tokens=True)
+            return reasoning, response
+        except ValueError:
+            return '', self.tokenizer.decode(generated_ids, skip_special_tokens=True)
+
+    def get_grammar(self, schema=None, max_reasoning = None):
+        import xgrammar
+
+        # it is assumed that the tokenizer adds <think> with add_generation_prompt=True
+        response_ebnf = r''' 
+            root ::= reasoning answer
+            reasoning ::= reasoning_text "<channel|>" 
+            answer ::= answer_content 
+        '''
+        if max_reasoning:
+            response_ebnf += '''
+            reasoning_text ::= ( [^<] | "<" [^c] ){%d}
+        ''' % max_reasoning
+        else:
+            response_ebnf += '''
+            reasoning_text ::= ( [^<] | "<" [^c] )*
+        '''
+
+        if schema is not None:
+            schema_ebnf = str(xgrammar.Grammar.from_json_schema(schema, max_whitespace_cnt=1))
+            assert "answer_content ::=" not in schema_ebnf
+            schema_ebnf = re.sub(r'(^|\n)\s*root\s*::=', r'\1answer_content ::=', schema_ebnf)
+        else:
+            schema_ebnf = r'answer_content ::= ([^\n] | "\n" )*'
+
+        return response_ebnf + '\n' + schema_ebnf
+        
+
+class ChatMLParser(ReasoningParser):
+    def __init__(self, tokenizer):
+        self.tokenizer = tokenizer
+        self.eos_token_ids = tokenizer.encode('<|im_end|><|endoftext|>')
+
+    def get_stop_token_ids(self):
+        self.eos_token_ids
+
+    def from_messages(self, messages):
+        tokens = self.tokenizer.apply_chat_template(
+            messages,
+            add_generation_prompt=True,
+            tokenize=True,
+        )
+        #print(self.tokenizer.decode(tokens))
+        return tokens
+
+    def to_result(self, generated_ids):
+        boundary = self.tokenizer.encode('</think>')[0]
+        try:
+            reasoning_end = generated_ids.index(boundary)
+            #print([self.tokenizer.decode(x) for x in generated_ids[:10]])
+            reasoning = self.tokenizer.decode(generated_ids[:reasoning_end], skip_special_tokens=True)
+            response = self.tokenizer.decode(generated_ids[reasoning_end + 1:], skip_special_tokens=True)
+            return reasoning, response
+        except ValueError:
+            return '', self.tokenizer.decode(generated_ids, skip_special_tokens=True)
+
+    def get_grammar(self, schema=None, max_reasoning = None):
+        import xgrammar
+
+        # it is assumed that the tokenizer adds <think> with add_generation_prompt=True
+        response_ebnf = r''' 
+            root ::= reasoning answer
+            reasoning ::= reasoning_text "</think>" 
+            answer ::= answer_content 
+        '''
+        if max_reasoning:
+            response_ebnf += '''
+            reasoning_text ::= ( [^<] | "<" [^/] ){%d}
+        ''' % max_reasoning
+        else:
+            response_ebnf += '''
+            reasoning_text ::= ( [^<] | "<" [^/] )*
+        '''
+
+        if schema is not None:
+            schema_ebnf = str(xgrammar.Grammar.from_json_schema(schema, max_whitespace_cnt=1))
+            assert "answer_content ::=" not in schema_ebnf
+            schema_ebnf = re.sub(r'(^|\n)\s*root\s*::=', r'\1answer_content ::=', schema_ebnf)
+        else:
+            schema_ebnf = r'answer_content ::= ([^\n] | "\n" )*'
+
+        return response_ebnf + '\n' + schema_ebnf
+        
+class GptOssParser(ReasoningParser):
+    def __init__(self, tokenizer):
+        import openai_harmony as hy
+        self.hy = hy
+        self.encoding = hy.load_harmony_encoding(hy.HarmonyEncodingName.HARMONY_GPT_OSS)
+        self.encode = self.encoding.encode
+        self.decode = self.encoding.decode
+        self.effort = {
+            'low': self.hy.ReasoningEffort.LOW,
+            'medium': self.hy.ReasoningEffort.MEDIUM,
+            'high': self.hy.ReasoningEffort.HIGH,
+        }
+        self.tokenizer = tokenizer
+
+    def get_stop_token_ids(self):
+        return self.encoding.stop_tokens_for_assistant_actions()
+
+    def from_messages(self, messages, reasoning='low', current_date="2025-01-01"):
+        roles = {
+            'system': self.hy.Role.SYSTEM,
+            'user': self.hy.Role.USER,
+            'developer': self.hy.Role.DEVELOPER,
+            'assistant': self.hy.Role.ASSISTANT,
+            'tool': self.hy.Role.TOOL,
+        }
+
+        convo = self.hy.Conversation.from_messages(
+            [
+                self.hy.Message.from_role_and_content(self.hy.Role.SYSTEM, self.hy.SystemContent.new().with_reasoning_effort(self.effort[reasoning]).with_conversation_start_date(current_date)),
+            ] + [
+                self.hy.Message.from_role_and_content(roles[message['role']], message['content']) for message in messages
+            ]
+        )
+
+        return self.encoding.render_conversation_for_completion(convo, self.hy.Role.ASSISTANT)
+
+    def to_result(self, generated_ids):
+        #print([self.tokenizer.decode(x) for x in generated_ids[:10]])
+        try:
+            entries = self.encoding.parse_messages_from_completion_tokens(generated_ids, self.hy.Role.ASSISTANT, strict=False)
+        except self.hy.HarmonyError as e:
+            entries = []
+        #print(entries)
+        response = [x for x in entries if x.channel == 'final']
+        reasoning = [x for x in entries if x.channel == 'analysis']
+        if len(response) == 0 or '<|channel|>final<|message|>' in response[-1].content[0].text:
+            text = self.encoding.decode(generated_ids)
+            response = re.sub(r'<\|[^|]+\|>', '', text.split('<|channel|>final<|message|>')[-1])
+            #print(f'WARNING: failed to parse gpt-oss output, reverting to heuristic for "{text}" => "{extracted}"', file=sys.stderr)
+        else:
+            response = response[-1].content[0].text
+        reasoning = '' if len(reasoning) == 0 else reasoning[-1].content[0].text
+        return reasoning, response
+
+    def get_grammar(self, schema=None, max_reasoning=None):
+        import xgrammar
+
+        response_ebnf = r''' 
+            root ::= reasoning answer
+            reasoning ::= "<|channel|>" "analysis" "<|message|>" reasoning_text "<|end|>" 
+            answer ::= "<|start|>" "assistant" "<|channel|>" "final" "<|message|>" answer_content 
+        '''
+        if max_reasoning:
+            response_ebnf += '''
+            reasoning_text ::= ( [^<] | "<" [^|] ){%d}
+        ''' % max_reasoning
+        else:
+            response_ebnf += '''
+            reasoning_text ::= ( [^<] | "<" [^|] )*
+        '''
+
+        if schema is not None:
+            schema_ebnf = str(xgrammar.Grammar.from_json_schema(schema, max_whitespace_cnt=1))
+            assert "answer_content ::=" not in schema_ebnf
+            schema_ebnf = re.sub(r'(^|\n)\s*root\s*::=', r'\1answer_content ::=', schema_ebnf)
+        else:
+            schema_ebnf = r'answer_content ::= ([^\n] | "\n" )*'
+
+        return response_ebnf + '\n' + schema_ebnf
+
+
+class Backend:
+    def __enter__(self):
+        pass
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.cleanup()
+
+    def cleanup(self):
+        del self.llm
+        import gc
+        gc.collect()
+
+    def inference(self, messages, schema=None, reasoning='low'):
+        raise NotImplemented
+
+    @classmethod
+    def for_name(cls, name, repo_id=None, filename=None, max_length=65536, reasoning_parser='gpt-oss'):
+        if name == 'vllm': return VllmBackend(repo_id, max_length, reasoning_parser)
+        elif name == 'llama-cpp': return LlamaCppBackend(repo_id, filename, max_length, reasoning_parser)
+        elif name == 'transformers': return TransformersBackend(repo_id, max_length, reasoning_parser)
+        else: raise NotImplemented("Unsupported backend")
+
+
+class VllmBackend(Backend):
+    def __init__(self, model, max_length, reasoning_parser):
+        import os
+        os.environ['VLLM_LOGGING_LEVEL'] = 'ERROR'
+        #os.environ['VLLM_ENABLE_V1_MULTIPROCESSING'] = '0'
+        from vllm import LLM
+        self.llm = LLM(model=model, load_format='instanttensor', max_model_len=max_length)
+        self.max_length = max_length
+
+        #from transformers import AutoTokenizer
+        #self.tokenizer = AutoTokenizer.from_pretrained(model)
+        from vllm.transformers_utils.tokenizer import get_tokenizer
+        self.tokenizer = get_tokenizer(model)
+        self.parser = ReasoningParser.for_name(reasoning_parser, self.tokenizer)
+    
+    def inference(self, messages, schema=None, max_reasoning=None, reasoning='low', max_new_tokens=16384):
+        from vllm import SamplingParams
+        from vllm.sampling_params import StructuredOutputsParams
+
+        grammar = self.parser.get_grammar(schema, max_reasoning) if self.parser is not None and reasoning != "no" else None
+        #print(grammar)
+
+        sampling = SamplingParams(
+            max_tokens=max_new_tokens,
+            temperature=1,
+            stop_token_ids=self.parser.get_stop_token_ids(),
+            structured_outputs=StructuredOutputsParams(grammar=grammar) if grammar is not None else None,
+        )
+
+        prefill_ids = self.parser.from_messages(messages)
+        #print([self.tokenizer.decode(x) for x in prefill_ids])
+        # clip to max tokens
+        max_length = self.llm.llm_engine.model_config.max_model_len + max_new_tokens
+        if len(prefill_ids) > max_length:
+            print(f'WARNING clipping prompt with {len(prefill_ids)} tokens to {max_length}', file=sys.stderr)
+            prefill_ids = prefill_ids[-max_length:]
+
+        outputs = self.llm.generate(
+            prompts=[{"prompt_token_ids": prefill_ids}],
+            sampling_params=sampling,
+            use_tqdm=False,
+        )
+        return self.parser.to_result(outputs[0].outputs[0].token_ids)
+
+    def inference_batch(
+            self,
+            messages_list: list,
+            schema=None,
+            max_reasoning=None,
+            max_new_tokens: int=16384
+        ):
+        # Define Grammar
+        grammar = self.parser.get_grammar(schema, max_reasoning) if self.parser is not None else None
+        prefill_batch = []
+        # Prepare les messages
+        for messages in messages_list:
+            prefill_ids = self.parser.from_messages(messages)
+            max_length = self.llm.llm_engine.model_config.max_model_len + max_new_tokens
+            if len(prefill_ids) > max_length:
+                print(f'WARNING clipping prompt {len(prefill_ids)} -> {max_length}', file=sys.stderr)
+                prefill_ids = prefill_ids[-max_length:]
+            prefill_batch.append(prefill_ids) 
+
+        # Greedy decoding with BMF
+        sampling = SamplingParams(
+            max_tokens=max_new_tokens,
+            temperature=1,
+            stop_token_ids=self.parser.get_stop_token_ids(),
+            structured_outputs=StructuredOutputsParams(grammar=grammar) if grammar is not None else None,
+        )
+        
+        # LLM generate for batching
+        outputs = self.llm.generate(
+            prompts=[{"prompt_token_ids": p} for p in prefill_batch],
+            sampling_params=sampling,
+            use_tqdm=False,
+        )
+        
+        #Keep results
+        results = [
+            self.parser.to_result(out.outputs[0].token_ids)
+            for out in outputs
+        ]
+        return results
+
+
+class LlamaCppBackend(Backend):
+    def __init__(self, repo_id, filename, max_length, reasoning_parser):
+        from llama_cpp import Llama
+        self.llm = Llama.from_pretrained(
+          repo_id=repo_id,
+          filename=filename,
+          n_ctx=max_length,
+          n_gpu_layers=-1,
+          verbose=False,
+        )
+        self.max_length = max_length
+        
+        from llama_cpp.llama_tokenizer import LlamaHFTokenizer
+        self.tokenizer = LlamaHFTokenizer.from_pretrained(repo_id)
+        self.parser = ReasoningParser.for_name(reasoning_parser, self.tokenizer)
+
+    def inference(self, messages, schema=None, max_reasoning=None, reasoning='low', max_new_tokens=16384):
+        from llama_cpp import LlamaGrammar
+        base_prompt_ids = self.parser.from_messages(prompt, reasoning)
+        base_prompt = self.parser.decode(base_prompt_ids)
+        if schema is not None:
+            grammar = self.parser.get_grammar(schema, max_reasoning)
+        result = self.llm(
+            base_prompt_ids,
+            max_tokens=self.max_length,
+            grammar=LlamaGrammar.from_string(grammar) if schema else None,
+            stop=self.parser.get_stop_token_ids(),
+            echo=False
+        )
+        response = result['choices'][0]['text']
+        response_tokens = self.parser.encode(response.replace(base_prompt, ""), allowed_special="all")
+        return self.parser.to_result(response_tokens)
+
+
+class TransformersBackend(Backend):
+    def __init__(self, model, max_length, reasoning_parser):
+        import torch
+        from transformers import AutoTokenizer, AutoModelForCausalLM, AutoConfig
+        self.tokenizer = AutoTokenizer.from_pretrained(model)
+        self.config = AutoConfig.from_pretrained(model)
+        self.llm = AutoModelForCausalLM.from_pretrained(
+            model,
+            dtype=torch.bfloat16,
+            low_cpu_mem_usage=True,
+            device_map="auto",
+        )
+        self.max_length = max_length
+        self.parser = ReasoningParser.for_name(reasoning_parser, self.tokenizer)
+
+    def get_vocab_size(self):
+        return self.config.vocab_size if hasattr(self.config, 'vocab_size') \
+            else self.tokenizer.get_vocab_size() if hasattr(self.tokenizer, 'get_vocab_size') \
+            else self.tokenizer.vocab_size if hasattr(self.tokenizer, 'vocab_size') \
+            else len(self.tokenizer.get_vocab())
+
+    def inference(self, messages, schema=None, max_reasoning=None, reasoning='low', max_new_tokens=16384):
+        texts = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        model_inputs = self.tokenizer(texts, return_tensors="pt").to(self.llm.device)
+
+        if schema is not None:
+            import xgrammar
+            grammar = self.parser.get_grammar(schema, max_reasoning)
+            tokenizer_info = xgrammar.TokenizerInfo.from_huggingface(self.tokenizer, vocab_size=self.get_vocab_size())
+            grammar_compiler = xgrammar.GrammarCompiler(tokenizer_info)
+            compiled_grammar = grammar_compiler.compile_grammar(grammar)
+
+            logits_processor = [xgrammar.contrib.hf.LogitsProcessor(compiled_grammar)]
+        else:
+            logits_processor = []
+
+        generated_ids = self.llm.generate(
+            **model_inputs, max_new_tokens=max_new_tokens, logits_processor=logits_processor,
+        )
+
+        return self.parser.to_result(generated_ids[0])
+        
+
+if __name__ == '__main__':
+    prompt = 'How hot is the sun? Give a short answer.'
+    #llm = Backend.for_name('llama-cpp', repo_id="unsloth/gpt-oss-20b-GGUF", filename='gpt-oss-20b-Q4_K_M.gguf', reasoning_parser='gpt-oss') 
+    #llm = Backend.for_name('transformers', 'openai/gpt-oss-20b', reasoning_parser='gpt-oss') 
+    llm = Backend.for_name('vllm', 'openai/gpt-oss-20b', reasoning_parser='gpt-oss') 
+    #llm = Backend.for_name('vllm', 'Qwen/Qwen3.5-4B', reasoning_parser='chatml') 
+    #llm = Backend.for_name('vllm', 'google/gemma-4-26B-A4B-it', reasoning_parser='gemma4') 
+
+    messages = [{'role': 'user', 'content': prompt}]
+
+    with llm:
+        reasoning, response = llm.inference(messages)
+        print('REASONING:', reasoning)
+        print('RESPONSE:', response)
+
+        schema = {
+          "type": "object",
+          "properties": {
+            "answer": {
+              "type": "string"
+            },
+            "confidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": ["answer", "confidence"],
+          "additionalProperties": False
+        }
+
+        reasoning, response = llm.inference(messages, schema)
+        print('REASONING:', reasoning)
+        print('RESPONSE:', response)
+
+
