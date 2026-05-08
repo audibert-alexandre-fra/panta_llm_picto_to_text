@@ -1,0 +1,2 @@
+Running in offline mode. Loading model from /lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/src/llmtext2picto/models/gpt-oss-120b
+INFO 05-07 14:50:58 [utils.py:233] non-default args: {'load_format': 'instanttensor', 'max_model_len': 65536, 'disable_log_stats': True, 'model': '/lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/src/llmtext2picto/models/gpt-oss-120b'}

@@ -1,0 +1,74 @@
++ cd ..
++ source ../../.venv/bin/activate
+++ '[' -z '' ']'
+++ '[' -n x ']'
+++ SCRIPT_PATH=../../.venv/bin/activate
+++ '[' ../../.venv/bin/activate = /var/spool/slurmd/job655843/slurm_script ']'
+++ deactivate nondestructive
+++ unset -f pydoc
+++ '[' -z '' ']'
+++ '[' -z '' ']'
+++ hash -r
+++ '[' -z '' ']'
+++ unset VIRTUAL_ENV
+++ unset VIRTUAL_ENV_PROMPT
+++ '[' '!' nondestructive = nondestructive ']'
+++ VIRTUAL_ENV=/lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/.venv
+++ '[' linux-gnu = cygwin ']'
+++ '[' linux-gnu = msys ']'
+++ export VIRTUAL_ENV
+++ '[' -z '' ']'
+++ unset SCRIPT_PATH
+++ _OLD_VIRTUAL_PATH=/linkhome/rech/genlig01/uid39ok/.local/bin:/lustre/fshomisc/sup/spack_soft/environment-modules/4.3.1/gcc-11.3.1-wf7m7j6whgecysm2fm5n73sm4jg7txup/bin:/opt/clmgr/sbin:/opt/clmgr/bin:/opt/sgi/sbin:/opt/sgi/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/opt/c3/bin:/gpfslocalsup/bin:/gpfslocalsys/bin
+++ PATH=/lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/.venv/bin:/linkhome/rech/genlig01/uid39ok/.local/bin:/lustre/fshomisc/sup/spack_soft/environment-modules/4.3.1/gcc-11.3.1-wf7m7j6whgecysm2fm5n73sm4jg7txup/bin:/opt/clmgr/sbin:/opt/clmgr/bin:/opt/sgi/sbin:/opt/sgi/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/opt/c3/bin:/gpfslocalsup/bin:/gpfslocalsys/bin
+++ export PATH
+++ '[' xpanta_llm_picto_to_text '!=' x ']'
+++ VIRTUAL_ENV_PROMPT=panta_llm_picto_to_text
+++ export VIRTUAL_ENV_PROMPT
+++ '[' -z '' ']'
+++ '[' -z '' ']'
+++ _OLD_VIRTUAL_PS1=
+++ PS1='(panta_llm_picto_to_text) '
+++ export PS1
+++ alias pydoc
+++ true
+++ hash -r
++ python llm_text2picto.py test.parquet --model gpt-oss-120b --dataset_path gute_annotated_filtered.json --do_rag --num_shards 100 --shard 0
+Traceback (most recent call last):
+  File "/lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/src/llmtext2picto/llm_text2picto.py", line 354, in <module>
+    Fire(main)
+  File "/lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/.venv/lib64/python3.11/site-packages/fire/core.py", line 135, in Fire
+    component_trace = _Fire(component, args, parsed_flag_args, context, name)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/.venv/lib64/python3.11/site-packages/fire/core.py", line 468, in _Fire
+    component, remaining_args = _CallAndUpdateTrace(
+                                ^^^^^^^^^^^^^^^^^^^^
+  File "/lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/.venv/lib64/python3.11/site-packages/fire/core.py", line 684, in _CallAndUpdateTrace
+    component = fn(*varargs, **kwargs)
+                ^^^^^^^^^^^^^^^^^^^^^^
+  File "/lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/src/llmtext2picto/llm_text2picto.py", line 210, in main
+    llm = llm_backend.Backend.for_name(backend, model, reasoning_parser=reasoning_parser) 
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/src/llmtext2picto/llm_backend.py", line 240, in for_name
+    if name == 'vllm': return VllmBackend(repo_id, max_length, reasoning_parser)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/src/llmtext2picto/llm_backend.py", line 252, in __init__
+    self.llm = LLM(model=model, load_format='instanttensor', max_model_len=max_length)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/.venv/lib64/python3.11/site-packages/vllm/entrypoints/llm.py", line 382, in __init__
+    self.llm_engine = LLMEngine.from_engine_args(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/.venv/lib64/python3.11/site-packages/vllm/v1/engine/llm_engine.py", line 169, in from_engine_args
+    vllm_config = engine_args.create_engine_config(usage_context)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/.venv/lib64/python3.11/site-packages/vllm/engine/arg_utils.py", line 1549, in create_engine_config
+    model_config = self.create_model_config()
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/.venv/lib64/python3.11/site-packages/vllm/engine/arg_utils.py", line 1398, in create_model_config
+    return ModelConfig(
+           ^^^^^^^^^^^^
+  File "/lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/.venv/lib64/python3.11/site-packages/pydantic/_internal/_dataclasses.py", line 121, in __init__
+    s.__pydantic_validator__.validate_python(ArgsKwargs(args, kwargs), self_instance=s)
+pydantic_core._pydantic_core.ValidationError: 1 validation error for ModelConfig
+  Value error, Unrecognized model in /lustre/fsn1/projects/rech/oou/uid39ok/panta_llm_picto_to_text/src/llmtext2picto/models/gpt-oss-120b. Should have a `model_type` key in its config.json. [type=value_error, input_value=ArgsKwargs((), {'model': ...nderer_num_workers': 1}), input_type=ArgsKwargs]
+    For further information visit https://errors.pydantic.dev/2.13/v/value_error

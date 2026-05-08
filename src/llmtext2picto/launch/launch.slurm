@@ -17,4 +17,4 @@ module load arch/a100
 set -x -e
 cd ..
 source ../../.venv/bin/activate
-python llm_text2picto.py test.parquet --model openai/gpt-oss-120b --dataset_path gute_annotated_filtered.json --do_rag --num_shards 100 --shard 0
+python llm_text2picto.py test.parquet --model gpt-oss-120b --dataset_path gute_annotated_filtered.json --do_rag --num_shards 100 --shard 0
