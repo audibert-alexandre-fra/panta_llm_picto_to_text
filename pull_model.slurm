@@ -8,5 +8,10 @@
 # Supprime les locks bloquants
 
 source .venv/bin/activate
-cd src/llmtext2picto
-huggingface-cli download openai/gpt-oss-120b --include "original/*" --local-dir ./models/gpt-oss-120b/
+python -c "
+from huggingface_hub import snapshot_download
+snapshot_download(
+    repo_id='openai/gpt-oss-120b',
+    cache_dir='/lustre/fswork/projects/rech/oou/uid39ok/.cache/huggingface/hub'
+)
+"

@@ -23,7 +23,7 @@ from matcher import Matcher
 import llm_backend
 
 source_language = 'French'
-BATCH_SIZE = 16
+BATCH_SIZE = 32
 
 schemas = {
     'lemma+definition': { # array of pairs of (lemma, definition)
@@ -184,7 +184,7 @@ def main(
         reasoning: str = 'low', 
         reasoning_parser: str = 'gpt-oss', 
         backend: str = 'vllm',
-        offline: bool = True,
+        offline: bool = False,
     ):
     if offline:
         os.environ["HF_HUB_OFFLINE"] = "1"
