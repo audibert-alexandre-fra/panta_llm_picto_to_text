@@ -327,6 +327,7 @@ def main(
                     out['tokens'] = ' '.join(tokens)
                     out['id'] = instance_id
                     out['flags'] = {'do_rag': do_rag, 'do_eval': do_eval}
+                    out["classe"] = instance.get("classe", "unknown")
                     log('final', instance_id, json.dumps(out, indent=2))
                     processed.append(out)
                     success += 1
