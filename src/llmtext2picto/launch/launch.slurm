@@ -20,7 +20,8 @@ echo "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
 
 module purge
 module load arch/a100
-module load cuda/12.1  # ou la version dispo
+module load cuda/12.8.0
+module load python/3.11.5
 
 echo "================ MODULES ================="
 module list
