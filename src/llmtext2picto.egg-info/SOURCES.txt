@@ -6,7 +6,6 @@ src/llmtext2picto/llm_save.py
 src/llmtext2picto/llm_text2picto.py
 src/llmtext2picto/matcher.py
 src/llmtext2picto/pull_pre_trained.py
-src/llmtext2picto/test.py
 src/llmtext2picto/utils.py
 src/llmtext2picto.egg-info/PKG-INFO
 src/llmtext2picto.egg-info/SOURCES.txt

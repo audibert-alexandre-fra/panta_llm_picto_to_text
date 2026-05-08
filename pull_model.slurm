@@ -7,10 +7,6 @@
 #SBATCH --output=%x_%j.out
 # Supprime les locks bloquants
 
-# Puis relance avec HF_TRANSFER et token
-export HF_TOKEN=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
-export HF_HUB_ENABLE_HF_TRANSFER=1
-
 source .venv/bin/activate
 cd src/llmtext2picto
 huggingface-cli download openai/gpt-oss-120b --include "original/*" --local-dir ./models/gpt-oss-120b/
