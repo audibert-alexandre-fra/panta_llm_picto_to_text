@@ -179,7 +179,7 @@ def main(
         resume: bool = False,
         num_shards: int = 1, 
         shard: int = 0, 
-        save_every: int = 100, 
+        save_every: int = 10, 
         debug: bool = False, 
         reasoning: str = 'low', 
         reasoning_parser: str = 'gpt-oss', 
