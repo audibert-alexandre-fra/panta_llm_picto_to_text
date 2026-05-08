@@ -13,8 +13,12 @@
 
 module purge
 module load arch/a100
-
 set -x -e
 cd ..
 source ../../.venv/bin/activate
-python llm_text2picto.py test.parquet --model gpt-oss-120b --dataset_path gute_annotated_filtered.json --do_rag --num_shards 100 --shard 0
+
+export HF_HOME=/lustre/fswork/projects/rech/oou/uid39ok/.cache/huggingface
+export TRANSFORMERS_OFFLINE=1
+export HF_DATASETS_OFFLINE=1
+
+python llm_text2picto.py test.parquet --model openai/gpt-oss-120b --dataset_path gute_annotated_filtered.json --do_rag --num_shards 100 --shard 0
