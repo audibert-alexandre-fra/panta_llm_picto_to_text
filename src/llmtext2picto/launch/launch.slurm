@@ -20,6 +20,8 @@ export CPATH=/gpfslocalsup/pub/anaconda-py3/2023.09/envs/python-3.11.5/include/p
 export HF_HOME=/lustre/fswork/projects/rech/oou/uid39ok/.cache/huggingface
 export TRANSFORMERS_OFFLINE=1
 export HF_DATASETS_OFFLINE=1
+export TIKTOKEN_ENCODINGS_BASE=$HOME/tiktoken_encodings
+export XDG_CACHE_HOME=$HOME/.cache
 
 cd ..
 source ../../.venv/bin/activate
