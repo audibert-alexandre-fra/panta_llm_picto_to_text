@@ -8,11 +8,11 @@
 #SBATCH --time=01:00:00
 #SBATCH --output=./logs_slurm/test_%j.out
 #SBATCH --error=./logs_slurm/test_%j.err
-#SBATCH --account=fev@h100
-#SBATCH --constraint=h100
+#SBATCH --account=fev@a100
+#SBATCH --constraint=a100
 
 module purge
-module load arch/h100
+module load arch/a100
 module load cuda/12.8.0
 module load python/3.11.5
 
