@@ -5,14 +5,14 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
 #SBATCH --hint=nomultithread
-#SBATCH --time=00:20:00
+#SBATCH --time=01:00:00
 #SBATCH --output=./logs_slurm/test_%j.out
 #SBATCH --error=./logs_slurm/test_%j.err
-#SBATCH --account=oou@a100
-#SBATCH --constraint=a100
+#SBATCH --account=fev@h100
+#SBATCH --constraint=h100
 
 module purge
-module load arch/a100
+module load arch/h100
 module load cuda/12.8.0
 module load python/3.11.5
 
@@ -26,4 +26,4 @@ export XDG_CACHE_HOME=$HOME/.cache
 cd ..
 source ../../.venv/bin/activate
 
-srun python llm_text2picto.py test.parquet --model openai/gpt-oss-120b --dataset_path gute_annotated_filtered.json --do_rag --num_shards 100 --shard 0
+srun python llm_text2picto.py wikihow.parquet --model openai/gpt-oss-120b --dataset_path wikihow.json --do_rag --num_shards 100 --shard 0
