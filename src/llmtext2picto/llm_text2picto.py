@@ -345,7 +345,8 @@ def main(
         if num % save_every == 0:
             save(processed)
         progress_bar.set_postfix({'ok': success / num})
-
+    print("coucou", output_path, len(processed))
+    print(processed)
     save(processed)
     llm.cleanup()
 

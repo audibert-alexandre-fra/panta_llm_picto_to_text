@@ -9,11 +9,13 @@ def merged_parquet_dataset(name: str) -> None:
     all_file_in_folder = [
         file_name.name for file_name in current_path.iterdir() if re.match(f'{name}_([0-9])*.parquet', str(file_name.name))
     ]
+    print(f"Nb files {len(all_file_in_folder)}")
     all_datasets = []
     for path in all_file_in_folder:
         dataset = Dataset.from_parquet(str(path))
         all_datasets.append(dataset)
     merged_dataset = concatenate_datasets(all_datasets)
+    print(f" Nb element in the dataset {merged_dataset}")
     merged_dataset.to_parquet(str(current_path /  "merged_dataset" / (name + "picto.parquet")))
     
 

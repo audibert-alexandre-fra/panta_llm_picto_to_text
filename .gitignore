@@ -5,3 +5,5 @@ src/llmtext2picto/model/*
 **.json
 **.parquet
 *.pt
+**/*.sh
+*.sh
