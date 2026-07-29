@@ -78,7 +78,7 @@ prompts = {
 - Replace pronouns and coreferences with antecdents
 - Replace named entities with hypernyms or generic expressions and characterize them with salient properties 
 - Refrain from using auxilaries, control verbs, determiners, prepositions when not required (boy be good => boy good)
-- Always represent tense as a time marker (past, future, present, ...) before the verb in base form. Never use conjugated auxiliaries or inflected verbs. Example: 'j'ai mangé' → 'past eat', 'je mange' → 'eat'
+- Always represent tense as a time marker (past, future, ...) before the verb in base form. Do not add a marker for present tense. Never use conjugated auxiliaries or inflected verbs. Example: 'j'ai mangé' → 'past eat', 'je mange' → 'eat'
 - Add explicit modality, negation, location, manner markers if needed
 - Make sure you do not miss a concept from the input or introduce spurious concepts
 - If the text is a question, always add an explicit 'question' marker. Example: 'Tu manges ?' → 'you eat question'
@@ -106,7 +106,7 @@ Input text (in {source_language}):
 - Add salient properties for named entities or concepts that appear multiple times in the text
 - Add split versions of numbers
 - Add variants with negation and antonyms when appropriate
-- Always represent tense as a time marker (past, future, present, ...) before the verb in base form. Never use conjugated auxiliaries or inflected verbs. Example: 'j'ai mangé' → 'past eat', 'je mange' → 'eat'
+- Always represent tense as a time marker (past, future, ...) before the verb in base form. Do not add a marker for present tense. Never use conjugated auxiliaries or inflected verbs. Example: 'j'ai mangé' → 'past eat', 'je mange' → 'eat'
 - If the text is a question, always add an explicit 'question' marker. Example: 'Tu manges ?' → 'you eat question'
 - Add explicit modality, negation, location, manner markers if needed
 - Replace expressions with their idiomatic meaning
@@ -135,7 +135,7 @@ Input text (in {source_language}):
 - Use salient properties to qualify identical pictograms referring different concepts
 - Refrain from using auxilaries, control verbs, determiners, prepositions when not required (boy be good => boy good)
 - Replace expressions with their idiomatic meaning
-- Always represent tense as a time marker (past, future, present, ...) before the verb in base form. Never use conjugated auxiliaries or inflected verbs. Example: 'j'ai mangé' → past + eat
+- Always represent tense as a time marker (past, future, ...) before the verb in base form. Do not add a marker for present tense. Never use conjugated auxiliaries or inflected verbs. Example: 'j'ai mangé' → past + eat
 - Add explicit modality, negation, location, manner markers if needed
 - Cover ALL concepts in order without exception, especially the final ones — missing a concept is a critical error
 - Compose multiple pictograms for a concept if none corresponds to the concept
