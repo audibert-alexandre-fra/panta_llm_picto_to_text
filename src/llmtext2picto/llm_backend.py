@@ -236,20 +236,20 @@ class Backend:
         raise NotImplemented
 
     @classmethod
-    def for_name(cls, name, repo_id=None, filename=None, max_length=65536, reasoning_parser='gpt-oss'):
-        if name == 'vllm': return VllmBackend(repo_id, max_length, reasoning_parser)
+    def for_name(cls, name, repo_id=None, filename=None, max_length=65536, reasoning_parser='gpt-oss', gpu_memory_utilization=0.85):
+        if name == 'vllm': return VllmBackend(repo_id, max_length, reasoning_parser, gpu_memory_utilization=gpu_memory_utilization)
         elif name == 'llama-cpp': return LlamaCppBackend(repo_id, filename, max_length, reasoning_parser)
         elif name == 'transformers': return TransformersBackend(repo_id, max_length, reasoning_parser)
         else: raise NotImplemented("Unsupported backend")
 
 
 class VllmBackend(Backend):
-    def __init__(self, model, max_length, reasoning_parser):
+    def __init__(self, model, max_length, reasoning_parser, gpu_memory_utilization=0.85):
         import os
         os.environ['VLLM_LOGGING_LEVEL'] = 'ERROR'
-        #os.environ['VLLM_ENABLE_V1_MULTIPROCESSING'] = '0'
+        os.environ.setdefault('PYTORCH_ALLOC_CONF', 'expandable_segments:True')
         from vllm import LLM
-        self.llm = LLM(model=model, load_format='instanttensor', max_model_len=max_length)
+        self.llm = LLM(model=model, load_format='instanttensor', max_model_len=max_length, gpu_memory_utilization=gpu_memory_utilization)
         self.max_length = max_length
 
         #from transformers import AutoTokenizer
@@ -258,7 +258,7 @@ class VllmBackend(Backend):
         self.tokenizer = get_tokenizer(model)
         self.parser = ReasoningParser.for_name(reasoning_parser, self.tokenizer)
     
-    def inference(self, messages, schema=None, max_reasoning=None, reasoning='low', max_new_tokens=16384):
+    def inference(self, messages, schema=None, max_reasoning=None, reasoning='low', max_new_tokens=4096):
         from vllm import SamplingParams
         from vllm.sampling_params import StructuredOutputsParams
 
@@ -292,7 +292,7 @@ class VllmBackend(Backend):
             messages_list: list,
             schema=None,
             max_reasoning=None,
-            max_new_tokens: int=16384
+            max_new_tokens: int=4096
         ):
         # Define Grammar
         grammar = self.parser.get_grammar(schema, max_reasoning) if self.parser is not None else None

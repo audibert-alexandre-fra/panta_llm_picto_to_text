@@ -216,6 +216,8 @@ def main(
         reasoning: str = 'low', 
         reasoning_parser: str = 'gpt-oss', 
         backend: str = 'vllm',
+        max_length: int = 16384,
+        gpu_memory_utilization: float = 0.85,
         offline: bool = False,
         log_file: str = None,
         log_level: str = 'INFO',
@@ -244,7 +246,7 @@ def main(
     log('schemas', json.dumps(schemas, indent=2, ensure_ascii=False))
     log('prompts', json.dumps(prompts, indent=2, ensure_ascii=False))
 
-    llm = llm_backend.Backend.for_name(backend, model, reasoning_parser=reasoning_parser) 
+    llm = llm_backend.Backend.for_name(backend, model, max_length=max_length, reasoning_parser=reasoning_parser, gpu_memory_utilization=gpu_memory_utilization) 
 
     matcher = Matcher(matcher_model, device='cpu')
     logger.info("Matcher loaded from %s", matcher_model)
