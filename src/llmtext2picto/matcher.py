@@ -96,12 +96,27 @@ class Matcher:
     self.description_embeddings = description_embeddings.to('cpu')
 
   def get_info(self, pictos):
+    results = []
     for picto in pictos:
       id = self.picto2id[picto]
       results.append({
         'lemma': self.lemmas[id],
         'definition': self.definitions[id],
         'description': self.descriptions[id],
+      })
+    return results
+
+  def lookup(self, picto_ids):
+    results = []
+    for picto_id in picto_ids:
+      key = str(picto_id)
+      if key not in self.picto2id:
+        continue
+      idx = self.picto2id[key]
+      results.append({
+        'picto_id': key,
+        'lemma': self.lemmas[idx],
+        'definition': self.definitions[idx],
       })
     return results
 
