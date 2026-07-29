@@ -25,7 +25,7 @@ class Matcher:
     loaded = torch.load(data_path, weights_only=False, map_location=self.device)
     for key, value in loaded.items():
       setattr(self, key, value)
-    self.model = SentenceTransformer(self.model_name)
+    self.model = SentenceTransformer(self.model_name, device=self.device)
 
   def save(self, data_path):
     torch.save({

@@ -236,7 +236,7 @@ class Backend:
         raise NotImplemented
 
     @classmethod
-    def for_name(cls, name, repo_id=None, filename=None, max_length=65536, reasoning_parser='gpt-oss', gpu_memory_utilization=0.85):
+    def for_name(cls, name, repo_id=None, filename=None, max_length=65536, reasoning_parser='gpt-oss', gpu_memory_utilization=0.95):
         if name == 'vllm': return VllmBackend(repo_id, max_length, reasoning_parser, gpu_memory_utilization=gpu_memory_utilization)
         elif name == 'llama-cpp': return LlamaCppBackend(repo_id, filename, max_length, reasoning_parser)
         elif name == 'transformers': return TransformersBackend(repo_id, max_length, reasoning_parser)
