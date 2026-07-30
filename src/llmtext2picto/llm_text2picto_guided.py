@@ -133,20 +133,25 @@ Input text (in {source_language}):
 - Replace pronouns and coreferences with antecedents
 - Replace named entities with hypernyms or generic expressions if no pictogram is found for them
 - Use salient properties to qualify identical pictograms referring to different concepts
-- Refrain from using auxiliaries, control verbs, determiners, prepositions when not required (boy be good => boy good)
+- NEVER omit the core nouns and entities that form the main predicate's arguments (subject, object, key participants) — these are the concepts most critical to comprehension and must always be represented, even if it means using an approximate or composed pictogram
+- Refrain from using auxiliaries, control verbs, determiners, and purely grammatical prepositions (e.g. those only marking a grammatical relation like 'de' in possession, 'à' before an indirect object) when they carry no meaning on their own (boy be good => boy good)
+- Always keep prepositions and adverbs that encode location, direction, or containment (e.g. dans, dedans, sur, sous, devant, derrière) as explicit location/manner markers — these are never filler words and must never be dropped, since they change the meaning of the sentence
 - Replace expressions with their idiomatic meaning
 - Always represent tense as a time marker (past, future, ...) before the verb in base form. Do not add a marker for present tense. Never use conjugated auxiliaries or inflected verbs. Example: 'j'ai mangé' → past + eat
-- Only add explicit modality, negation, location, or manner markers when omitting them would change or lose the meaning of the text. Do not add a marker for every candidate that offers one
-- Cover ALL concepts in order without exception, especially the final ones — missing a concept is a critical error
-- Minimize the total number of pictograms: prefer a single coarser-grained pictogram that already covers the meaning of several candidate concepts over selecting one pictogram per concept
-- Only compose multiple pictograms for a single concept as a last resort, when no single pictogram gives an acceptable approximation. A close but imperfect single pictogram is preferable to two or three exact ones
-- Do not include a candidate concept in the output if it does not contribute necessary information to understanding the message, even if a matching pictogram exists
+- Only add explicit modality or negation markers when omitting them would change or lose the meaning of the text. Do not add a marker for every candidate that offers one
+- Cover ALL concepts in order without exception, especially the final ones and key nouns — missing a concept is a critical error
+- Minimize redundant or non-essential pictograms (repeated markers, filler words, restatements) but never at the cost of dropping a core noun, entity, or a location/manner preposition
+- Only compose multiple pictograms for a single concept as a last resort, when no single pictogram gives an acceptable approximation. A close but imperfect single pictogram is preferable to two or three exact ones, but is always preferable to omitting the concept entirely
 - If the text is a question, always add an explicit 'question' marker. Example: 'Tu manges ?' → you + eat + question
 - Do not replace or approximate numbers
 - Only output each pictogram once, except if the same concept appears multiple times in the sentence
 
 Example of over-segmentation to avoid:
 "il est très content" → NOT [he, be, very, content] → [he, happy]
+
+Example of essential concepts to never drop:
+"le chat est dans la boîte" → [cat, in, box] (never drop "in": "chat, boîte" alone loses the spatial relation)
+"Marie a pris le livre sur la table" → [Marie, past, take, book, on, table] (never drop "book" or "on")
 
 Output a single JSON list with the schema:
 {json.dumps(schemas["lemma+picto"])}
