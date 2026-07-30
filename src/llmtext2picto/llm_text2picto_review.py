@@ -328,12 +328,12 @@ def main(
 
             # Step 3: review the proposed pictogram sequence
             messages = []
-            for instance, response_step1, candidates in zip(batch, responses, batch_infer):
+            for i, (instance, response_step1, candidates) in enumerate(zip(batch, responses, batch_infer)):
                 # Look up the proposed pictograms to get lemma and definition
                 proposed_ids = instance.get('picto', [])
                 proposed = matcher.lookup(proposed_ids)
                 logger.info("Instance %s: proposed=%d resolved=%d",
-                            instance_ids[batch.index(instance)],
+                            instance_ids[i],
                             len(proposed_ids), len(proposed))
                 # Inject proposed pictos into the candidate pool so the LLM can keep them
                 seen = {c['picto_id'] for c in candidates}
@@ -341,6 +341,7 @@ def main(
                 candidates = injected + candidates
                 if len(candidates) > rag_max:
                     candidates = candidates[:rag_max]
+                batch_infer[i] = candidates
                 proposed_json = json.dumps(proposed, ensure_ascii=False)
                 # Build the review prompt with the proposed sequence as starting point
                 review_content = prompts["review_picto"] + proposed_json + "\n\nCandidates:\n" + json.dumps(candidates)
