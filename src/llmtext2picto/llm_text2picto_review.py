@@ -200,7 +200,7 @@ def main(
         result_column: str = 'pictos', 
         do_eval: bool = False,
         rag_kbest: int = 5,
-        rag_max: int = 80,
+        rag_max: int = 50,
         resume: bool = False,
         num_shards: int = 1, 
         shard: int = 0, 
