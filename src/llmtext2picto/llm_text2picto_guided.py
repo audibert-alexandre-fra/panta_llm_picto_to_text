@@ -127,26 +127,32 @@ Output a single JSON list with the schema:
 
 Input text (in {source_language}):
 ''',
-    "select_picto": f'''Create a sequence of pictograms to represent the meaning of the text.
+"select_picto": f'''Create a sequence of pictograms to represent the meaning of the text.
 
 - Use the pictogram ids from the retrieved list below
-- Replace pronouns and coreferences with antecdents
+- Replace pronouns and coreferences with antecedents
 - Replace named entities with hypernyms or generic expressions if no pictogram is found for them
-- Use salient properties to qualify identical pictograms referring different concepts
-- Refrain from using auxilaries, control verbs, determiners, prepositions when not required (boy be good => boy good)
+- Use salient properties to qualify identical pictograms referring to different concepts
+- Refrain from using auxiliaries, control verbs, determiners, prepositions when not required (boy be good => boy good)
 - Replace expressions with their idiomatic meaning
 - Always represent tense as a time marker (past, future, ...) before the verb in base form. Do not add a marker for present tense. Never use conjugated auxiliaries or inflected verbs. Example: 'j'ai mangé' → past + eat
-- Add explicit modality, negation, location, manner markers if needed
+- Only add explicit modality, negation, location, or manner markers when omitting them would change or lose the meaning of the text. Do not add a marker for every candidate that offers one
 - Cover ALL concepts in order without exception, especially the final ones — missing a concept is a critical error
-- Compose multiple pictograms for a concept if none corresponds to the concept
+- Minimize the total number of pictograms: prefer a single coarser-grained pictogram that already covers the meaning of several candidate concepts over selecting one pictogram per concept
+- Only compose multiple pictograms for a single concept as a last resort, when no single pictogram gives an acceptable approximation. A close but imperfect single pictogram is preferable to two or three exact ones
+- Do not include a candidate concept in the output if it does not contribute necessary information to understanding the message, even if a matching pictogram exists
 - If the text is a question, always add an explicit 'question' marker. Example: 'Tu manges ?' → you + eat + question
 - Do not replace or approximate numbers
-- Only output each pictogram once, except if the same concept appears multiple times in the sentence.
+- Only output each pictogram once, except if the same concept appears multiple times in the sentence
+
+Example of over-segmentation to avoid:
+"il est très content" → NOT [he, be, very, content] → [he, happy]
 
 Output a single JSON list with the schema:
 {json.dumps(schemas["lemma+picto"])}
 
 Candidates:
+'''
 ''',
     "evaluate": f'''Evaluation of sequence of pictograms for Augmentative and Alternative Communication (AAC).
 
