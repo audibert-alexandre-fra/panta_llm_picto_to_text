@@ -137,14 +137,11 @@ Input text (in {source_language}):
     Example of essential concepts to never remove:
     "Marie a pris le livre sur la table" → [Marie, past, take, book, on, table] (removing "book" or "on" would be a critical error)
 
-    Output a single JSON list with the schema:
-    {json.dumps(schemas["lemma+picto"])}
+Output a single JSON list with the schema:
+{json.dumps(schemas["lemma+picto"])}
 
-    Proposed sequence:
-    {{proposed}}
-
-    Candidates:
-    ''',
+Proposed sequence:
+''',
     "evaluate": f'''Evaluation of sequence of pictograms for Augmentative and Alternative Communication (AAC).
 
 Given the sequence of pictograms and the text, give a rating from 1 (low) to 5 (high) for each of those criteria:
@@ -346,9 +343,7 @@ def main(
                     candidates = candidates[:rag_max]
                 proposed_json = json.dumps(proposed, ensure_ascii=False)
                 # Build the review prompt with the proposed sequence as starting point
-                review_content = prompts["review_picto"].format(
-                    proposed=proposed_json
-                ) + json.dumps(candidates)
+                review_content = prompts["review_picto"] + proposed_json + "\n\nCandidates:\n" + json.dumps(candidates)
                 messages.append([
                     {"role": "user", "content": prompts["concepts_for_rag"] + instance[text_column]},
                     {"role": "assistant", "content": response_step1},
