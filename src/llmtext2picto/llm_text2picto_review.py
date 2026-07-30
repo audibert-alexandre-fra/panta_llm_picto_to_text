@@ -109,13 +109,17 @@ Input text (in {source_language}):
 
     Review operations, in order of priority:
     1. KEEP unchanged any pictogram from the proposed sequence that correctly and adequately represents a concept in the text, even if a "better" alternative exists in the candidates. Do not fix what isn't broken.
-    2. REMOVE a pictogram from the proposed sequence only if it is truly redundant or non-essential: a repeated marker, a filler word, an auxiliary, a determiner, or a purely grammatical preposition that carries no meaning on its own (e.g. 'de' in possession, 'à' before an indirect object). Never remove a core noun, entity, or a location/direction/containment preposition (dans, dedans, sur, sous, devant, derrière, etc.) — these are never filler and always change the meaning if dropped.
-    3. REPLACE a pictogram only if it is factually wrong for its concept (wrong sense) or creates a contresens (opposite meaning of the text). Do not replace merely to find a marginally better fit.
-    4. ADD a missing pictogram from the candidates only if a concept critical to comprehension is absent from the proposed sequence: a core noun/entity (subject, object, key participant), a location/manner marker changing the meaning, a tense/negation/question marker, or the main verb.
+    2. REMOVE a pictogram from the proposed sequence if:
+    a) it is truly redundant or non-essential: a repeated marker, a filler word, an auxiliary, a determiner, or a purely grammatical preposition that carries no meaning on its own (e.g. 'de' in possession, 'à' before an indirect object)
+    b) it has NO basis in the text — it does not correspond to any word, concept, or entity actually mentioned. A pictogram must always be traceable to something in the text; never keep one merely because it sounds plausible or fits the general topic
+    Never remove a core noun, entity, or a location/direction/containment preposition (dans, dedans, sur, sous, devant, derrière, etc.) — these are never filler and always change the meaning if dropped.
+    3. REPLACE a pictogram if it is factually wrong for its concept (wrong sense) or creates a contresens (opposite meaning of the text) — even if the wrong pictogram seems "close enough" or superficially related, a wrong-sense pictogram is a critical error, not an acceptable approximation. Do not replace merely to find a marginally better fit.
+    4. ADD a missing pictogram from the candidates if a concept critical to comprehension is absent from the proposed sequence: a core noun/entity (subject, object, key participant — including the final object of the sentence), a location/manner marker changing the meaning, a tense/negation/question marker, or the main verb.
 
     Guiding principles for all four operations:
-    - Never omit the core nouns and entities that form the main predicate's arguments (subject, object, key participants) — represent them even with an approximate or composed pictogram if no exact one exists
+    - Never omit the core nouns and entities that form the main predicate's arguments (subject, object, key participants), including objects placed at the end of the sentence — represent them even with an approximate or composed pictogram if no exact one exists
     - Never drop prepositions or adverbs encoding location, direction, or containment
+    - When representing a named entity with no exact matching pictogram, use ONLY a generic category grounded in what the text explicitly states about it (e.g. profession, role, gender) — never invent unstated attributes, traits, or narrative details not present in the text
     - Only include modality/negation markers when their absence would change or lose meaning of the text — do not add one for every candidate that offers one
     - Represent tense as a time marker (past, future...) before the verb in base form; no marker for present tense; never use conjugated/inflected forms
     - If the text is a question, keep or add an explicit 'question' marker
@@ -137,10 +141,22 @@ Input text (in {source_language}):
     Example of essential concepts to never remove:
     "Marie a pris le livre sur la table" → [Marie, past, take, book, on, table] (removing "book" or "on" would be a critical error)
 
-Output a single JSON list with the schema:
-{json.dumps(schemas["lemma+picto"])}
+    Example of a dropped final object to avoid:
+    "nous avons exploré divers genres" → NOT [we, past, explore] → [we, past, explore, genre] (the final object "genres" must not be dropped)
 
-Proposed sequence:
+    Example of ungrounded pictograms to remove:
+    Text about someone's physical prowess and unmatched agility → a proposed sequence containing [magician, soldier, brave, city, know] must have these removed: none of them correspond to anything stated in the text, even though they might sound plausible for a fictional character
+
+    Example of wrong-sense replacement needed:
+    "appréciation du cinéma" (liking, enjoying cinema) must not be represented by a pictogram meaning "respect" (deference) — replace it with one meaning liking/enjoying/interest
+
+    Output a single JSON list with the schema:
+    {json.dumps(schemas["lemma+picto"])}
+
+    Proposed sequence:
+    {{proposed}}
+
+    Candidates:
 ''',
     "evaluate": f'''Evaluation of sequence of pictograms for Augmentative and Alternative Communication (AAC).
 
