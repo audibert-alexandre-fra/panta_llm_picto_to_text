@@ -152,7 +152,6 @@ Output a single JSON list with the schema:
 {json.dumps(schemas["lemma+picto"])}
 
 Candidates:
-'''
 ''',
     "evaluate": f'''Evaluation of sequence of pictograms for Augmentative and Alternative Communication (AAC).
 
