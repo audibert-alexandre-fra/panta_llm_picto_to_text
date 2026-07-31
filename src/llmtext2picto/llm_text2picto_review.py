@@ -56,20 +56,6 @@ schemas = {
             "required": ["lemma", "picto_id"]
         }
     },
-    'evaluation': {
-        "type": "object",
-        "properties": {
-            "recall": {"type": "integer"},
-            "precision": {"type": "integer"},
-            "order": {"type": "integer"},
-            "adequacy": {"type": "integer"},
-            "specificity": {"type": "integer"},
-            "entities": {"type": "integer"},
-            "modality": {"type": "integer"},
-            "core-meaning": {"type": "integer"},
-        },
-        "required": ["recall", "precision", "order", "adequacy", "specificity", "entities", "modality", "core-meaning"]
-    },
 }
 
 prompts = {
@@ -131,24 +117,62 @@ Input text (in {source_language}):
 
     Example of a correct review:
     Text: "le chat est dans la boîte"
-    Proposed: [cat, be, in, the, box]
-    Reviewed: [cat, in, box]
+    Proposed sequence:
+    [{"lemma": "cat", "picto_id": "121"}, {"lemma": "be", "picto_id": "122"}, {"lemma": "in", "picto_id": "123"}, {"lemma": "the", "picto_id": "124"}, {"lemma": "box", "picto_id": "125"}]
+    Candidates:
+    [{"lemma": "cat", "picto_id": "121"}, {"lemma": "in", "picto_id": "123"}, {"lemma": "box", "picto_id": "125"}, {"lemma": "dog", "picto_id": "146"}, {"lemma": "outside", "picto_id": "147"}]
+    Reviewed:
+    [{"lemma": "cat", "picto_id": "121"}, {"lemma": "in", "picto_id": "123"}, {"lemma": "box", "picto_id": "125"}]
     (removed "be" and "the": grammatical filler with no standalone meaning; kept "in": encodes containment, never drop it)
 
     Example of over-segmentation to avoid when adding pictograms:
-    "il est très content" → NOT [he, be, very, content] → [he, happy]
+    Text: "il est très content"
+    Proposed sequence:
+    [{"lemma": "he", "picto_id": "126"}, {"lemma": "be", "picto_id": "122"}, {"lemma": "very", "picto_id": "127"}, {"lemma": "content", "picto_id": "128"}]
+    Candidates:
+    [{"lemma": "he", "picto_id": "126"}, {"lemma": "happy", "picto_id": "129"}, {"lemma": "content", "picto_id": "128"}, {"lemma": "very", "picto_id": "127"}]
+    Reviewed:
+    [{"lemma": "he", "picto_id": "126"}, {"lemma": "happy", "picto_id": "129"}]
 
     Example of essential concepts to never remove:
-    "Marie a pris le livre sur la table" → [Marie, past, take, book, on, table] (removing "book" or "on" would be a critical error)
+    Text: "Marie a pris le livre sur la table"
+    Proposed sequence:
+    [{"lemma": "Marie", "picto_id": "130"}, {"lemma": "past", "picto_id": "131"}, {"lemma": "take", "picto_id": "132"}, {"lemma": "book", "picto_id": "133"}, {"lemma": "on", "picto_id": "134"}, {"lemma": "table", "picto_id": "135"}]
+    Candidates:
+    [{"lemma": "Marie", "picto_id": "130"}, {"lemma": "past", "picto_id": "131"}, {"lemma": "take", "picto_id": "132"}, {"lemma": "book", "picto_id": "133"}, {"lemma": "on", "picto_id": "134"}, {"lemma": "table", "picto_id": "135"}, {"lemma": "girl", "picto_id": "148"}]
+    Reviewed:
+    [{"lemma": "Marie", "picto_id": "130"}, {"lemma": "past", "picto_id": "131"}, {"lemma": "take", "picto_id": "132"}, {"lemma": "book", "picto_id": "133"}, {"lemma": "on", "picto_id": "134"}, {"lemma": "table", "picto_id": "135"}]
+    (removing "book" or "on" would be a critical error)
 
     Example of a dropped final object to avoid:
-    "nous avons exploré divers genres" → NOT [we, past, explore] → [we, past, explore, genre] (the final object "genres" must not be dropped)
+    Text: "nous avons exploré divers genres"
+    Proposed sequence:
+    [{"lemma": "we", "picto_id": "136"}, {"lemma": "past", "picto_id": "131"}, {"lemma": "explore", "picto_id": "137"}]
+    Candidates:
+    [{"lemma": "we", "picto_id": "136"}, {"lemma": "past", "picto_id": "131"}, {"lemma": "explore", "picto_id": "137"}, {"lemma": "genre", "picto_id": "138"}]
+    Reviewed:
+    [{"lemma": "we", "picto_id": "136"}, {"lemma": "past", "picto_id": "131"}, {"lemma": "explore", "picto_id": "137"}, {"lemma": "genre", "picto_id": "138"}]
+    (the final object "genres" must not be dropped)
 
     Example of ungrounded pictograms to remove:
-    Text about someone's physical prowess and unmatched agility → a proposed sequence containing [magician, soldier, brave, city, know] must have these removed: none of them correspond to anything stated in the text, even though they might sound plausible for a fictional character
+    Text: about someone's physical prowess and unmatched agility
+    Proposed sequence:
+    [{"lemma": "person", "picto_id": "149"}, {"lemma": "strong", "picto_id": "150"}, {"lemma": "magician", "picto_id": "139"}, {"lemma": "soldier", "picto_id": "140"}, {"lemma": "brave", "picto_id": "141"}, {"lemma": "city", "picto_id": "142"}, {"lemma": "know", "picto_id": "143"}, {"lemma": "agile", "picto_id": "151"}]
+    Candidates:
+    [{"lemma": "person", "picto_id": "149"}, {"lemma": "strong", "picto_id": "150"}, {"lemma": "magician", "picto_id": "139"}, {"lemma": "soldier", "picto_id": "140"}, {"lemma": "brave", "picto_id": "141"}, {"lemma": "city", "picto_id": "142"}, {"lemma": "know", "picto_id": "143"}, {"lemma": "agile", "picto_id": "151"}]
+    Reviewed:
+    [{"lemma": "person", "picto_id": "149"}, {"lemma": "strong", "picto_id": "150"}, {"lemma": "agile", "picto_id": "151"}]
+    (magician, soldier, brave, city, know must be removed: none of them correspond to anything stated in the text, even though they might sound plausible for a fictional character)
 
     Example of wrong-sense replacement needed:
-    "appréciation du cinéma" (liking, enjoying cinema) must not be represented by a pictogram meaning "respect" (deference) — replace it with one meaning liking/enjoying/interest
+    Text: "appréciation du cinéma" (liking, enjoying cinema)
+    Proposed sequence:
+    [{"lemma": "cinema", "picto_id": "152"}, {"lemma": "respect", "picto_id": "144"}]
+    Candidates:
+    [{"lemma": "cinema", "picto_id": "152"}, {"lemma": "like", "picto_id": "145"}, {"lemma": "respect", "picto_id": "144"}]
+    Reviewed:
+    [{"lemma": "cinema", "picto_id": "152"}, {"lemma": "like", "picto_id": "145"}]
+    (a pictogram meaning "respect" (deference) is the wrong sense; replace it with one meaning liking/enjoying/interest)
 
     Output a single JSON list with the schema:
     {json.dumps(schemas["lemma+picto"])}
@@ -157,23 +181,7 @@ Input text (in {source_language}):
     {{proposed}}
 
     Candidates:
-''',
-    "evaluate": f'''Evaluation of sequence of pictograms for Augmentative and Alternative Communication (AAC).
-
-Given the sequence of pictograms and the text, give a rating from 1 (low) to 5 (high) for each of those criteria:
-- Recall: all concepts from the text are represented in the pictograms (1=no text concept found in pictograms, 5=all text maps to pictograms)
-- Precision: all concepts from the pictograms come from the text (1=no pictogram concept found in text, 5=all pictograms map to text)
-- Order: the order of the pictograms is natural for conveying the meaning of the text (1=order is completely messed up, 5=natural order is respected)
-- Adequacy: each of the pictograms represent the correct meaning of the concept in the text (1=no relation between pictograms and polysemic text concepts, 5=all pictograms map to the correct sense of the polysemic text concepts)
-- Specificity: each pictogram represents a concept of the text with the correct degree of specificity (1=pictograms represent overly general concepts, 5=pictograms represent the correct level of abstraction)
-- Entities: named entities are replaced with generic entities when appropriate (1=named entities are represented as is in pictograms, 5=named entities are replaced with more general concepts)
-- Modality: modality, such as interrogation, likelihood, ability, permission, request, capacity, suggestion, order, obligation, necessity, possibility or advice, is conveyed by one of the concepts (1=modality is missing, 5=modality is well respected or absent from the text)
-- Core meaning: the main predicate and its arguments in the text are represented in the pictograms (1=core concepts are missing, 5=all core concepts are represented)
-
-Output a single JSON list with the schema:
-{json.dumps(schemas["evaluation"])}
-
-Text (in {source_language}):
+    {{candidates}}
 '''
 }
 
@@ -198,7 +206,6 @@ def main(
         dataset_split: str = 'train', 
         text_column: str = 'text', 
         result_column: str = 'pictos', 
-        do_eval: bool = False,
         rag_kbest: int = 5,
         rag_max: int = 50,
         resume: bool = False,
@@ -217,8 +224,8 @@ def main(
     ):
     logger = setup_logger(log_file, log_level)
     logger.info("Starting llm_text2picto_review")
-    logger.info("output_path=%s model=%s dataset_path=%s do_eval=%s",
-                output_path, model, dataset_path, do_eval)
+    logger.info("output_path=%s model=%s dataset_path=%s",
+                output_path, model, dataset_path)
 
     if offline:
         os.environ["HF_HUB_OFFLINE"] = "1"
@@ -360,14 +367,14 @@ def main(
                 batch_infer[i] = candidates
                 proposed_json = json.dumps(proposed, ensure_ascii=False)
                 # Build the review prompt with the proposed sequence as starting point
-                review_content = prompts["review_picto"] + proposed_json + "\n\nCandidates:\n" + json.dumps(candidates)
+                review_content = prompts["review_picto"].replace("{proposed}", proposed_json).replace("{candidates}", json.dumps(candidates))
                 messages.append([
                     {"role": "user", "content": prompts["concepts_for_rag"] + instance[text_column]},
                     {"role": "assistant", "content": response_step1},
                     {"role": "user", "content": review_content},
                 ])
 
-            responses = [r[1] for r in llm.inference_batch(messages, schemas["lemma+picto"])]
+            responses = [r[1] for r in llm.inference_batch(messages, schemas["lemma+picto"], max_new_tokens=8192)]
             for instance, instance_id, response2, candidates in zip(batch, instance_ids, responses, batch_infer):
                 candidates_as_dict = {x['picto_id']: x for x in candidates}
                 log('selection', instance_id, response2)
@@ -382,7 +389,7 @@ def main(
                     out[result_column] = pictos
                     out['tokens'] = ' '.join(tokens)
                     out['id'] = instance_id
-                    out['flags'] = {'do_rag': True, 'do_eval': do_eval}
+                    out['flags'] = {'do_rag': True}
                     out["classe"] = instance.get("classe", "unknown")
                     log('final', instance_id, json.dumps(out, indent=2))
                     processed.append(out)
