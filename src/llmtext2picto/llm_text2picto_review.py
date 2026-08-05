@@ -182,6 +182,7 @@ Input text (in {source_language}):
 
     Candidates:
     {{candidates}}
+    {{candidates}}
 '''
 }
 
@@ -224,6 +225,8 @@ def main(
     ):
     logger = setup_logger(log_file, log_level)
     logger.info("Starting llm_text2picto_review")
+    logger.info("output_path=%s model=%s dataset_path=%s",
+                output_path, model, dataset_path)
     logger.info("output_path=%s model=%s dataset_path=%s",
                 output_path, model, dataset_path)
 
@@ -368,12 +371,14 @@ def main(
                 proposed_json = json.dumps(proposed, ensure_ascii=False)
                 # Build the review prompt with the proposed sequence as starting point
                 review_content = prompts["review_picto"].replace("{proposed}", proposed_json).replace("{candidates}", json.dumps(candidates))
+                review_content = prompts["review_picto"].replace("{proposed}", proposed_json).replace("{candidates}", json.dumps(candidates))
                 messages.append([
                     {"role": "user", "content": prompts["concepts_for_rag"] + instance[text_column]},
                     {"role": "assistant", "content": response_step1},
                     {"role": "user", "content": review_content},
                 ])
 
+            responses = [r[1] for r in llm.inference_batch(messages, schemas["lemma+picto"], max_new_tokens=8192)]
             responses = [r[1] for r in llm.inference_batch(messages, schemas["lemma+picto"], max_new_tokens=8192)]
             for instance, instance_id, response2, candidates in zip(batch, instance_ids, responses, batch_infer):
                 candidates_as_dict = {x['picto_id']: x for x in candidates}
@@ -389,6 +394,7 @@ def main(
                     out[result_column] = pictos
                     out['tokens'] = ' '.join(tokens)
                     out['id'] = instance_id
+                    out['flags'] = {'do_rag': True}
                     out['flags'] = {'do_rag': True}
                     out["classe"] = instance.get("classe", "unknown")
                     log('final', instance_id, json.dumps(out, indent=2))
