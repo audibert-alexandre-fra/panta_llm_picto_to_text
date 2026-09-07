@@ -112,13 +112,17 @@ Input text (in {source_language}):
     c) its visual depiction (per its `description` field) is confusing or misleading for a reader AND the concept it represents is not essential to understanding the sentence. Only remove for this reason when both conditions hold — never remove a core noun, entity, the main verb, or a concept critical to comprehension solely because its depiction is imperfect
     Never remove a core noun, entity, or a location/direction/containment preposition (dans, dedans, sur, sous, devant, derrière, etc.) — these are never filler and always change the meaning if dropped.
     3. REPLACE a pictogram if it is factually wrong for its concept (wrong sense) or creates a contresens (opposite meaning of the text) — even if the wrong pictogram seems "close enough" or superficially related, a wrong-sense pictogram is a critical error, not an acceptable approximation. Do not replace merely to find a marginally better fit.
-    4. ADD a missing pictogram from the candidates if a concept critical to comprehension is absent from the proposed sequence: a core noun/entity (subject, object, key participant — including the final object of the sentence), a location/manner marker changing the meaning, a tense/negation/question marker, or the main verb.
+    4. ADD a missing pictogram from the candidates if a concept critical to comprehension is
+    absent from the proposed sequence: a core noun/entity (subject, object, key participant —
+    including the final object of the sentence), a location/manner marker changing the meaning,
+    a tense/negation/question marker, or the main verb. These are always added, without
+    exception: if no candidate depicts one well, add the best available one even if its
+    depiction is imperfect.
     When several candidates offer the concept you need, pick the clearest depiction using the
-    criteria in rule 5. A correct lemma is not enough: if the only available candidates for a
-    concept all depict it in a way that would confuse or mislead a reader, do not add any of
-    them. A missing pictogram is better than one that damages comprehension of the sentence.
-    This does not apply to concepts critical to comprehension (core nouns, entities, the main
-    verb): add the best available candidate even if its depiction is imperfect.
+    criteria in rule 5.
+    For a secondary detail only — a modifier, an attribute, a qualifier that is not an argument
+    of the verb — you may leave the concept out if every available candidate depicts it in a way
+    that would confuse or mislead a reader. This never applies to the concepts listed above.
     5. UPGRADE a pictogram when a candidate depicts the SAME lemma more clearly.
     When the proposed sequence uses a pictogram for a lemma and one or more candidates
     offer a DIFFERENT pictogram for that EXACT same lemma, compare their `description`
