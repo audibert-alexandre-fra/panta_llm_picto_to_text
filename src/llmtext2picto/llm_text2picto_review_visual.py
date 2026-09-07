@@ -92,22 +92,49 @@ Input text (in {source_language}):
 ''',
     "review_picto": f'''You are reviewing a first-draft pictogram sequence for Augmentative and Alternative Communication (AAC), already annotated by a first pass. Your job is to CORRECT it, not regenerate it from scratch. Stay conservative: only change what genuinely needs changing.
 
-    Some entries in the proposed sequence and candidate list include a `description` field: a literal, factual description of what the pictogram depicts visually. Use it only for two purposes: (a) to judge whether a pictogram's actual visual depiction would confuse or mislead a reader instead of helping them, and (b) to choose between several pictograms proposed for the same lemma. Never use it to invent new concepts, attributes, or narrative details.
+    Some entries in the proposed sequence and candidate list include a `description` field: a
+    literal, factual description of what the pictogram depicts visually. Use it for three
+    purposes: (a) to judge whether a pictogram's actual visual depiction would confuse or
+    mislead a reader instead of helping them, (b) to choose the clearest depiction among
+    several pictograms for the same lemma, and (c) to decide whether a pictogram is worth
+    adding at all. Never use it to invent new concepts, attributes, or narrative details.
 
     Output the complete, final, ordered sequence of pictograms (not a diff, not a list of changes) using ids from the candidate list below.
 
     Review operations, in order of priority:
-    1. KEEP unchanged any pictogram from the proposed sequence that correctly and adequately represents a concept in the text, even if a "better" alternative exists in the candidates. Do not fix what isn't broken. The ONLY two exceptions to this default are rule 2c (its own depiction is confusing and the concept is non-essential) and rule 5 (deduplicating two pictograms proposed for the identical lemma) below — outside of those two specific cases, "a better alternative exists" is never a valid reason to change a pictogram that is otherwise correct.
+    1. KEEP unchanged any pictogram from the proposed sequence that correctly and adequately
+    represents a concept in the text. The proposed sequence is a reasonable draft: your job is
+    to fix what is wrong or missing, not to re-decide choices that already work. Rules 2 to 6
+    below define what counts as needing a change.
     2. REMOVE a pictogram from the proposed sequence if:
     a) it is truly redundant or non-essential: a repeated marker, a filler word, an auxiliary, a determiner, or a purely grammatical preposition that carries no meaning on its own (e.g. 'de' in possession, 'à' before an indirect object)
     b) it has NO basis in the text — it does not correspond to any word, concept, or entity actually mentioned. A pictogram must always be traceable to something in the text; never keep one merely because it sounds plausible or fits the general topic
     c) its visual depiction (per its `description` field) is confusing or misleading for a reader AND the concept it represents is not essential to understanding the sentence. Only remove for this reason when both conditions hold — never remove a core noun, entity, the main verb, or a concept critical to comprehension solely because its depiction is imperfect
     Never remove a core noun, entity, or a location/direction/containment preposition (dans, dedans, sur, sous, devant, derrière, etc.) — these are never filler and always change the meaning if dropped.
-    3. REPLACE a pictogram if it is factually wrong for its concept (wrong sense) or creates a contresens (opposite meaning of the text) — even if the wrong pictogram seems "close enough" or superficially related, a wrong-sense pictogram is a critical error, not an acceptable approximation. Do not replace merely to find a marginally better fit (rule 5 below is the one and only exception, and only for the identical-lemma case it describes).
+    3. REPLACE a pictogram if it is factually wrong for its concept (wrong sense) or creates a contresens (opposite meaning of the text) — even if the wrong pictogram seems "close enough" or superficially related, a wrong-sense pictogram is a critical error, not an acceptable approximation. Do not replace merely to find a marginally better fit.
     4. ADD a missing pictogram from the candidates if a concept critical to comprehension is absent from the proposed sequence: a core noun/entity (subject, object, key participant — including the final object of the sentence), a location/manner marker changing the meaning, a tense/negation/question marker, or the main verb.
-    5. DEDUPLICATE by lemma: if the proposed sequence proposes a pictogram for a lemma, and one or more candidates offer a DIFFERENT pictogram for that EXACT same lemma, keep only ONE of them — whichever `description` most clearly and unambiguously depicts the concept — and drop the other(s). Never output two pictograms for the same lemma. This rule applies ONLY to this identical-lemma situation; it is never a general license to swap a pictogram for a "better" one under a different or related lemma — that stays forbidden by rule 1.
+    When several candidates offer the concept you need, pick the clearest depiction using the
+    criteria in rule 5. A correct lemma is not enough: if the only available candidates for a
+    concept all depict it in a way that would confuse or mislead a reader, do not add any of
+    them. A missing pictogram is better than one that damages comprehension of the sentence.
+    This does not apply to concepts critical to comprehension (core nouns, entities, the main
+    verb): add the best available candidate even if its depiction is imperfect.
+    5. UPGRADE a pictogram when a candidate depicts the SAME lemma more clearly.
+    When the proposed sequence uses a pictogram for a lemma and one or more candidates
+    offer a DIFFERENT pictogram for that EXACT same lemma, compare their `description`
+    fields and keep the one that a reader would recognise fastest. Prefer, in this order:
+    a) a concrete, recognisable scene or object over an abstract symbol that has to be decoded
+    b) a depiction understandable without prior learning over a conventional sign
+    c) a depiction that could only mean this concept over one that could plausibly depict
+       several different concepts
+    d) a depiction consistent with what the sentence describes (setting, participants,
+       action) over a generic one
+    Never output two pictograms for the same lemma. Apply this rule ONLY to this
+    identical-lemma situation: it is never a licence to swap a pictogram for one under a
+    different or related lemma — that stays forbidden by rule 1.
+    6. REORDER pictograms whose relative position does not match the natural order of the text's meaning — e.g. a first-pass sequence that lists a subordinate clause after the main clause when the text states it first, or leftover pictograms stranded out of place after other pictograms were removed or added. Move each pictogram to its correct position rather than leaving it where the proposed sequence placed it; this is a repositioning, not a removal or replacement of the pictogram itself.
 
-    Guiding principles for all four operations:
+    Guiding principles for all six operations:
     - Never omit the core nouns and entities that form the main predicate's arguments (subject, object, key participants), including objects placed at the end of the sentence — represent them even with an approximate or composed pictogram if no exact one exists
     - Never drop prepositions or adverbs encoding location, direction, or containment
     - When representing a named entity with no exact matching pictogram, use ONLY a generic category grounded in what the text explicitly states about it (e.g. profession, role, gender) — never invent unstated attributes, traits, or narrative details not present in the text
@@ -118,8 +145,7 @@ Input text (in {source_language}):
     - Replace idiomatic expressions with their meaning, not a literal picto-by-picto translation
     - Do not replace or approximate numbers
     - Each pictogram should appear once, unless the same concept is repeated in the text
-    - Preserve the natural order of the text's meaning
-    - The `description` field is only ever grounds for action under rule 2c (removing a confusing, non-essential depiction) or rule 5 (deduplicating an identical lemma) — never treat "this candidate has a clearer description" as a reason to touch a pictogram outside those two specific cases
+    - Preserve the natural order of the text's meaning; apply rule 6 when the proposed sequence doesn't already follow it
 
     Example of a correct review:
     Text: "le chat est dans la boîte"
@@ -190,7 +216,17 @@ Input text (in {source_language}):
     [{{"lemma": "cat", "picto_id": "170"}}, {{"lemma": "sleep", "picto_id": "172"}}, {{"lemma": "on", "picto_id": "173"}}, {{"lemma": "sofa", "picto_id": "174"}}]
     (removed "black": its depiction is a confusing abstract splotch that would mislead rather than help, and the color trait is not essential since the "cat" pictogram already depicts a black cat)
 
-    Example of deduplication by lemma using the best description:
+    Example of a non-essential concept not worth adding:
+    Text: "elle range ses affaires dans le placard du fond"
+    Proposed sequence:
+    [{{"lemma": "she", "picto_id": "190"}}, {{"lemma": "tidy", "picto_id": "191"}}, {{"lemma": "thing", "picto_id": "192"}}, {{"lemma": "in", "picto_id": "193"}}, {{"lemma": "cupboard", "picto_id": "194"}}]
+    Candidates:
+    [{{"lemma": "she", "picto_id": "190"}}, {{"lemma": "tidy", "picto_id": "191"}}, {{"lemma": "thing", "picto_id": "192"}}, {{"lemma": "in", "picto_id": "193"}}, {{"lemma": "cupboard", "picto_id": "194"}}, {{"lemma": "back", "picto_id": "195", "description": "An arrow curving backwards over a grey rectangle, with no clear indication of depth or position."}}]
+    Reviewed:
+    [{{"lemma": "she", "picto_id": "190"}}, {{"lemma": "tidy", "picto_id": "191"}}, {{"lemma": "thing", "picto_id": "192"}}, {{"lemma": "in", "picto_id": "193"}}, {{"lemma": "cupboard", "picto_id": "194"}}]
+    ("back" has the right lemma for "du fond", but its depiction would read as a direction or a return, not as a position at the far end; the detail is not essential, so leaving it out is better than adding a misleading pictogram)
+
+    Example of upgrading to a clearer depiction:
     Text: "il fait très chaud aujourd'hui"
     Proposed sequence:
     [{{"lemma": "hot", "picto_id": "180", "description": "A thermometer with red mercury rising to the top, indicating high temperature."}}]
@@ -198,10 +234,25 @@ Input text (in {source_language}):
     [{{"lemma": "hot", "picto_id": "181", "description": "A yellow sun with wavy red heat lines radiating outward."}}, {{"lemma": "hot", "picto_id": "180", "description": "A thermometer with red mercury rising to the top, indicating high temperature."}}]
     Reviewed:
     [{{"lemma": "hot", "picto_id": "181"}}]
-    (both 180 and 181 represent "hot"; the sun-with-heat-lines depiction is clearer and more universally recognizable than the thermometer, so keep 181 and drop 180 — never output both for the same lemma)
+    (both 180 and 181 represent "hot"; the sun with heat lines is a concrete, immediately
+    recognisable scene, while a thermometer is a conventional instrument the reader has to
+    interpret — keep 181 and drop 180, never output both for the same lemma)
+
+    Example of reordering to match the text's meaning:
+    Text: "avant de sortir, elle éteint la lumière" (before going out, she turns off the light)
+    Proposed sequence:
+    [{{"lemma": "turn_off", "picto_id": "160"}}, {{"lemma": "light", "picto_id": "161"}}, {{"lemma": "before", "picto_id": "162"}}, {{"lemma": "leave", "picto_id": "163"}}, {{"lemma": "she", "picto_id": "164"}}]
+    Candidates:
+    [{{"lemma": "turn_off", "picto_id": "160"}}, {{"lemma": "light", "picto_id": "161"}}, {{"lemma": "before", "picto_id": "162"}}, {{"lemma": "leave", "picto_id": "163"}}, {{"lemma": "she", "picto_id": "164"}}]
+    Reviewed:
+    [{{"lemma": "before", "picto_id": "162"}}, {{"lemma": "leave", "picto_id": "163"}}, {{"lemma": "she", "picto_id": "164"}}, {{"lemma": "turn_off", "picto_id": "160"}}, {{"lemma": "light", "picto_id": "161"}}]
+    (the proposed sequence put "turn off the light" before "before leaving, she", reversing the two clauses; every pictogram is correct and kept, only their order is fixed to match the subordinate-clause-then-main-clause order of the text)
 
     Output a single JSON list with the schema:
     {json.dumps(schemas["lemma+picto"])}
+
+    Original text (in {source_language}):
+    {{text}}
 
     Proposed sequence:
     {{proposed}}
@@ -236,6 +287,23 @@ def read_descriptions(path):
                 descriptions[picto] = description
         return descriptions
     return read_json(path)
+
+
+def collapse_consecutive_duplicates(pictos, candidates_as_dict):
+    """Drop a picto_id if it has the same lemma as the immediately preceding
+    kept one. This is a mechanical safety net for the rare case where the
+    review step's own deduplication (rule 5) misses back-to-back repeats of
+    the same lemma; it never touches non-consecutive repeats, since those can
+    legitimately represent the same concept mentioned twice in the text."""
+    collapsed = []
+    last_lemma = None
+    for picto in pictos:
+        lemma_key = candidates_as_dict[picto]['lemma'].strip().lower()
+        if lemma_key == last_lemma:
+            continue
+        collapsed.append(picto)
+        last_lemma = lemma_key
+    return collapsed
 
 
 def enrich_with_descriptions(items, descriptions):
@@ -416,7 +484,7 @@ def main(
 
             # Step 3: review the proposed pictogram sequence, using visual descriptions
             messages = []
-            for i, (instance, response_step1, candidates) in enumerate(zip(batch, responses, batch_infer)):
+            for i, (instance, candidates) in enumerate(zip(batch, batch_infer)):
                 # Look up the proposed pictograms to get lemma and definition
                 proposed_ids = instance.get('picto', [])
                 proposed = matcher.lookup(proposed_ids)
@@ -435,10 +503,8 @@ def main(
                 batch_infer[i] = candidates
                 proposed_json = json.dumps(proposed, ensure_ascii=False)
                 # Build the review prompt with the proposed sequence as starting point
-                review_content = prompts["review_picto"].replace("{proposed}", proposed_json).replace("{candidates}", json.dumps(candidates))
+                review_content = prompts["review_picto"].replace("{text}", instance[text_column]).replace("{proposed}", proposed_json).replace("{candidates}", json.dumps(candidates))
                 messages.append([
-                    {"role": "user", "content": prompts["concepts_for_rag"] + instance[text_column]},
-                    {"role": "assistant", "content": response_step1},
                     {"role": "user", "content": review_content},
                 ])
 
@@ -452,6 +518,7 @@ def main(
                     validate(instance=parsed2, schema=schemas["lemma+picto"])
                     pictos = [x['picto_id'] for x in parsed2]
                     assert all(picto in candidates_as_dict for picto in pictos), "picto not found"
+                    pictos = collapse_consecutive_duplicates(pictos, candidates_as_dict)
                     tokens = [candidates_as_dict[x]['lemma'].replace(' ', '_') for x in pictos]
                     out = instance.copy()
                     out[result_column] = pictos
