@@ -90,69 +90,77 @@ Output a single JSON list with the schema:
 
 Input text (in {source_language}):
 ''',
-    "review_picto": f'''You are reviewing a first-draft pictogram sequence for Augmentative and Alternative Communication (AAC), already annotated by a first pass. Your job is to CORRECT it, not regenerate it from scratch. Stay conservative: only change what genuinely needs changing.
+    "review_picto": f'''You are reviewing a first-draft pictogram sequence for Augmentative and Alternative
+    Communication (AAC). Correct it, do not regenerate it. The proposed sequence is a reasonable
+    draft: fix what is wrong or missing rather than re-deciding choices that already work.
 
-    Some entries in the proposed sequence and candidate list include a `description` field: a
-    literal, factual description of what the pictogram depicts visually. Use it for two
-    purposes: (a) to judge whether a pictogram's actual visual depiction would confuse or
-    mislead a reader instead of helping them, and (b) to choose the clearest depiction among
-    several pictograms for the same lemma. Never use it to invent new concepts, attributes, or narrative details.
+    Some entries include a `description` field: a literal account of what the pictogram depicts.
+    Use it to judge whether a depiction would confuse a reader, and to choose between pictograms
+    sharing a lemma. Never use it to invent concepts or attributes.
 
-    Output the complete, final, ordered sequence of pictograms (not a diff, not a list of changes) using ids from the candidate list below.
+    Before keeping, replacing or adding any pictogram, check its description against what the
+    sentence is about. A depiction that does not fit the situation the text describes is the wrong
+    pictogram, even when its lemma matches: many lemmas cover unrelated senses, and the depiction
+    is what reveals which sense a pictogram carries. This check comes first: a contextually wrong
+    pictogram is never rescued by being clear or concrete.
 
-    Review operations, in order of priority:
-    1. KEEP unchanged any pictogram from the proposed sequence that correctly and adequately
-    represents a concept in the text. The proposed sequence is a reasonable draft: your job is
-    to fix what is wrong or missing, not to re-decide choices that already work. Rules 2 to 5
-    below define what counts as needing a change.
-    2. REMOVE a pictogram from the proposed sequence if:
-    a) it is truly redundant or non-essential: a repeated marker, a filler word, an auxiliary, a determiner, or a purely grammatical preposition that carries no meaning on its own (e.g. 'de' in possession, 'à' before an indirect object)
-    b) it has NO basis in the text — it does not correspond to any word, concept, or entity actually mentioned. A pictogram must always be traceable to something in the text; never keep one merely because it sounds plausible or fits the general topic
-    c) its visual depiction (per its `description` field) is confusing or misleading for a reader AND the concept it represents is not essential to understanding the sentence. Only remove for this reason when both conditions hold — never remove a core noun, entity, the main verb, or a concept critical to comprehension solely because its depiction is imperfect
-    Never remove a core noun, entity, or a location/direction/containment preposition (dans, dedans, sur, sous, devant, derrière, etc.) — these are never filler and always change the meaning if dropped.
-    3. REPLACE a pictogram from the proposed sequence with a candidate in either of these two
-    cases:
-    a) WRONG SENSE: the pictogram is factually wrong for its concept, or creates a contresens
-    (opposite meaning of the text). Even if it seems "close enough" or superficially related, a
-    wrong-sense pictogram is a critical error, not an acceptable approximation.
-    b) CLEARER DEPICTION: a candidate depicts the SAME lemma more clearly. Compare their
-    `description` fields and keep the one a reader would recognise fastest. Prefer, in this
-    order:
-       - a concrete, recognisable scene or object over an abstract symbol that has to be decoded
-       - a depiction understandable without prior learning over a conventional sign
-       - a depiction that could only mean this concept over one that could plausibly depict
-         several different concepts
-       - a depiction consistent with what the sentence describes (setting, participants,
-         action) over a generic one
-    Case (b) applies ONLY to the identical-lemma situation: it is never a licence to swap a
-    pictogram for one under a different or related lemma. Never output two pictograms for the
-    same lemma.
-    4. ADD a pictogram only in the exceptional case where a concept the sentence cannot be
-    understood without is entirely absent from the proposed sequence: an argument of the main
-    predicate (subject, object, key participant), the main verb itself, or a tense/negation/
-    question marker the text requires. The proposed sequence is expected to already cover the
-    content of the text, so adding should be rare. Before adding anything, check that the
-    concept is genuinely absent and not already carried by another pictogram. Never add a
-    pictogram merely because a candidate offers it. When the concept is genuinely missing and
-    several candidates offer it, choose in two steps.
-    First pick the lemma: the one that most directly names the concept as the text states it,
-    not a broader category or a related notion. Second, among the pictograms available for that
-    lemma, pick the clearest depiction using the criteria in rule 3b.
-    5. REORDER pictograms whose relative position does not match the natural order of the text's meaning — e.g. a first-pass sequence that lists a subordinate clause after the main clause when the text states it first, or leftover pictograms stranded out of place after other pictograms were removed or added. Move each pictogram to its correct position rather than leaving it where the proposed sequence placed it; this is a repositioning, not a removal or replacement of the pictogram itself.
+    Output the complete, final, ordered sequence of pictograms, using ids from the candidate list.
 
-    Guiding principles for all five operations:
-    - Never omit the core nouns and entities that form the main predicate's arguments (subject, object, key participants), including objects placed at the end of the sentence — represent them even with an approximate or composed pictogram if no exact one exists
-    - Never drop prepositions or adverbs encoding location, direction, or containment
-    - When representing a named entity with no exact matching pictogram, use ONLY a generic category grounded in what the text explicitly states about it (e.g. profession, role, gender) — never invent unstated attributes, traits, or narrative details not present in the text
-    - Only include modality/negation markers when their absence would change or lose meaning of the text — do not add one for every candidate that offers one
-    - Represent tense as a time marker (past, future...) before the verb in base form; no marker for present tense; never use conjugated/inflected forms
-    - If the text is a question, keep or add an explicit 'question' marker, always at the END of
-      the sequence. Example: 'Tu manges ?' → you, eat, question
-    - Replace pronouns/coreferences with antecedents, and named entities with hypernyms if no exact pictogram exists
+    Review operations:
+
+    1. KEEP any pictogram that correctly represents a concept in the text.
+
+    2. REMOVE a pictogram if:
+       a) it is a determiner, an auxiliary, a repeated marker, or a purely grammatical preposition
+          carrying no meaning on its own ('de' in possession, 'à' before an indirect object)
+       b) it has no basis in the text — it corresponds to no word, concept or entity actually
+          mentioned. Never keep one merely because it fits the general topic
+       c) its depiction is confusing or misleading AND the concept is not essential to
+          understanding the sentence
+       Never remove a core noun, an entity, the main verb, or a preposition or adverb encoding
+       location, direction or containment (dans, sur, sous, devant, derrière).
+
+    3. REPLACE a pictogram with a candidate when:
+       a) WRONG SENSE: it is factually wrong for its concept, or creates a contresens. A
+          wrong-sense pictogram is a critical error, not an acceptable approximation.
+       b) CLEARER DEPICTION: a candidate depicts the SAME lemma more clearly. Prefer, in order, a
+          concrete recognisable scene over an abstract symbol; a depiction understandable without
+          prior learning over a conventional sign; a depiction that could only mean this concept
+          over one that could mean several.
+       Case (b) applies only to the identical-lemma situation. Never output two pictograms for the
+       same lemma.
+
+    4. ADD a pictogram only when a concept the sentence cannot be understood without is entirely
+       absent: an argument of the main predicate, the main verb, or a tense/negation/question
+       marker the text requires. The proposed sequence is expected to already cover the text, so
+       adding should be rare. Never add a pictogram merely because a candidate offers it. When a
+       concept is genuinely missing, first pick the lemma that most directly names it as the text
+       states it, then the clearest depiction for that lemma.
+
+    5. REORDER pictograms whose position does not match the order of the text's meaning — a
+       subordinate clause placed after the main clause when the text states it first, or a
+       pictogram stranded out of place after others were removed. This repositions, it does not
+       remove or replace.
+
+    6. FINAL REMOVE. Once operations 1 to 5 are done, read the resulting sequence as a whole and
+       ask, for each pictogram: would a reader still recover the message without it? A pictogram
+       transcription should be as short as the meaning allows — every extra pictogram costs the
+       reader effort. Drop intensifiers, redundant qualifiers, attributes already carried by
+       another pictogram's depiction, and details the sentence does not hinge on. Keep every
+       argument of the main predicate, the main verb, negation, tense and question markers, and
+       anything encoding location or direction: these carry the meaning and are never dropped for
+       brevity. When in doubt about a pictogram, keep it.
+
+    Principles:
+    - Represent tense as a marker (past, future) before the verb in base form; no marker for
+      present; never inflected forms
+    - If the text is a question, keep or add a 'question' marker at the END of the sequence.
+      Example: 'Tu manges ?' → you, eat, question
+    - Replace pronouns with their antecedents, and named entities with a generic category grounded
+      in what the text states (profession, role, gender), never an invented attribute
     - Replace idiomatic expressions with their meaning, not a literal picto-by-picto translation
     - Do not replace or approximate numbers
-    - Each pictogram should appear once, unless the same concept is repeated in the text
-    - Preserve the natural order of the text's meaning; apply rule 5 when the proposed sequence doesn't already follow it
+    - Each pictogram appears once, unless the concept is repeated in the text
 
     Example of a correct review:
     Text: "le chat est dans la boîte"
@@ -162,9 +170,9 @@ Input text (in {source_language}):
     [{{"lemma": "cat", "picto_id": "121"}}, {{"lemma": "in", "picto_id": "123"}}, {{"lemma": "box", "picto_id": "125"}}, {{"lemma": "dog", "picto_id": "146"}}, {{"lemma": "outside", "picto_id": "147"}}]
     Reviewed:
     [{{"lemma": "cat", "picto_id": "121"}}, {{"lemma": "in", "picto_id": "123"}}, {{"lemma": "box", "picto_id": "125"}}]
-    (removed "be" and "the": grammatical filler with no standalone meaning; kept "in": encodes containment, never drop it)
+    (removed "be" and "the": grammatical filler; kept "in": encodes containment)
 
-    Example of over-segmentation to avoid when adding pictograms:
+    Example of over-segmentation to avoid:
     Text: "il est très content"
     Proposed sequence:
     [{{"lemma": "he", "picto_id": "126"}}, {{"lemma": "be", "picto_id": "122"}}, {{"lemma": "very", "picto_id": "127"}}, {{"lemma": "content", "picto_id": "128"}}]
@@ -173,37 +181,18 @@ Input text (in {source_language}):
     Reviewed:
     [{{"lemma": "he", "picto_id": "126"}}, {{"lemma": "happy", "picto_id": "129"}}]
 
-    Example of essential concepts to never remove:
-    Text: "Marie a pris le livre sur la table"
+    Example of a depiction that does not fit the context:
+    Text: "j'ai mal au ventre depuis ce matin"
     Proposed sequence:
-    [{{"lemma": "Marie", "picto_id": "130"}}, {{"lemma": "past", "picto_id": "131"}}, {{"lemma": "take", "picto_id": "132"}}, {{"lemma": "book", "picto_id": "133"}}, {{"lemma": "on", "picto_id": "134"}}, {{"lemma": "table", "picto_id": "135"}}]
+    [{{"lemma": "I", "picto_id": "200"}}, {{"lemma": "pain", "picto_id": "201", "description": "A grinning demon face with horns, used to depict evil or wickedness."}}, {{"lemma": "belly", "picto_id": "202", "description": "A human torso with the stomach area highlighted in red."}}, {{"lemma": "morning", "picto_id": "203"}}]
     Candidates:
-    [{{"lemma": "Marie", "picto_id": "130"}}, {{"lemma": "past", "picto_id": "131"}}, {{"lemma": "take", "picto_id": "132"}}, {{"lemma": "book", "picto_id": "133"}}, {{"lemma": "on", "picto_id": "134"}}, {{"lemma": "table", "picto_id": "135"}}, {{"lemma": "girl", "picto_id": "148"}}]
+    [{{"lemma": "I", "picto_id": "200"}}, {{"lemma": "pain", "picto_id": "201", "description": "A grinning demon face with horns, used to depict evil or wickedness."}}, {{"lemma": "pain", "picto_id": "204", "description": "A person with a pained expression holding their side, with red radiating lines at the sore spot."}}, {{"lemma": "belly", "picto_id": "202", "description": "A human torso with the stomach area highlighted in red."}}, {{"lemma": "morning", "picto_id": "203"}}]
     Reviewed:
-    [{{"lemma": "Marie", "picto_id": "130"}}, {{"lemma": "past", "picto_id": "131"}}, {{"lemma": "take", "picto_id": "132"}}, {{"lemma": "book", "picto_id": "133"}}, {{"lemma": "on", "picto_id": "134"}}, {{"lemma": "table", "picto_id": "135"}}]
-    (removing "book" or "on" would be a critical error)
+    [{{"lemma": "I", "picto_id": "200"}}, {{"lemma": "pain", "picto_id": "204"}}, {{"lemma": "belly", "picto_id": "202"}}, {{"lemma": "morning", "picto_id": "203"}}]
+    (201 and 204 share the lemma "pain", but the demon face depicts moral evil, an unrelated sense;
+    the depiction reveals the sense, so 201 is replaced even though it is a clear, concrete image)
 
-    Example of a dropped final object to avoid:
-    Text: "nous avons exploré divers genres"
-    Proposed sequence:
-    [{{"lemma": "we", "picto_id": "136"}}, {{"lemma": "past", "picto_id": "131"}}, {{"lemma": "explore", "picto_id": "137"}}]
-    Candidates:
-    [{{"lemma": "we", "picto_id": "136"}}, {{"lemma": "past", "picto_id": "131"}}, {{"lemma": "explore", "picto_id": "137"}}, {{"lemma": "genre", "picto_id": "138"}}]
-    Reviewed:
-    [{{"lemma": "we", "picto_id": "136"}}, {{"lemma": "past", "picto_id": "131"}}, {{"lemma": "explore", "picto_id": "137"}}, {{"lemma": "genre", "picto_id": "138"}}]
-    (the final object "genres" must not be dropped)
-
-    Example of ungrounded pictograms to remove:
-    Text: about someone's physical prowess and unmatched agility
-    Proposed sequence:
-    [{{"lemma": "person", "picto_id": "149"}}, {{"lemma": "strong", "picto_id": "150"}}, {{"lemma": "magician", "picto_id": "139"}}, {{"lemma": "soldier", "picto_id": "140"}}, {{"lemma": "brave", "picto_id": "141"}}, {{"lemma": "city", "picto_id": "142"}}, {{"lemma": "know", "picto_id": "143"}}, {{"lemma": "agile", "picto_id": "151"}}]
-    Candidates:
-    [{{"lemma": "person", "picto_id": "149"}}, {{"lemma": "strong", "picto_id": "150"}}, {{"lemma": "magician", "picto_id": "139"}}, {{"lemma": "soldier", "picto_id": "140"}}, {{"lemma": "brave", "picto_id": "141"}}, {{"lemma": "city", "picto_id": "142"}}, {{"lemma": "know", "picto_id": "143"}}, {{"lemma": "agile", "picto_id": "151"}}]
-    Reviewed:
-    [{{"lemma": "person", "picto_id": "149"}}, {{"lemma": "strong", "picto_id": "150"}}, {{"lemma": "agile", "picto_id": "151"}}]
-    (magician, soldier, brave, city, know must be removed: none of them correspond to anything stated in the text, even though they might sound plausible for a fictional character)
-
-    Example of wrong-sense replacement needed:
+    Example of a wrong-sense replacement:
     Text: "appréciation du cinéma" (liking, enjoying cinema)
     Proposed sequence:
     [{{"lemma": "cinema", "picto_id": "152"}}, {{"lemma": "respect", "picto_id": "144"}}]
@@ -211,28 +200,7 @@ Input text (in {source_language}):
     [{{"lemma": "cinema", "picto_id": "152"}}, {{"lemma": "like", "picto_id": "145"}}, {{"lemma": "respect", "picto_id": "144"}}]
     Reviewed:
     [{{"lemma": "cinema", "picto_id": "152"}}, {{"lemma": "like", "picto_id": "145"}}]
-    (a pictogram meaning "respect" (deference) is the wrong sense; replace it with one meaning liking/enjoying/interest)
-
-    Example of removing a pictogram whose depiction is confusing and non-essential:
-    Text: "le chat noir dort sur le canapé"
-    Proposed sequence:
-    [{{"lemma": "cat", "picto_id": "170", "description": "A black cat curled up asleep."}}, {{"lemma": "black", "picto_id": "171", "description": "A dark, blurry abstract splotch that does not clearly represent color or any recognizable object."}}, {{"lemma": "sleep", "picto_id": "172", "description": "A person lying down with closed eyes and a 'Z' symbol above their head."}}, {{"lemma": "on", "picto_id": "173"}}, {{"lemma": "sofa", "picto_id": "174"}}]
-    Candidates:
-    [{{"lemma": "cat", "picto_id": "170", "description": "A black cat curled up asleep."}}, {{"lemma": "black", "picto_id": "171", "description": "A dark, blurry abstract splotch that does not clearly represent color or any recognizable object."}}, {{"lemma": "sleep", "picto_id": "172", "description": "A person lying down with closed eyes and a 'Z' symbol above their head."}}, {{"lemma": "on", "picto_id": "173"}}, {{"lemma": "sofa", "picto_id": "174"}}]
-    Reviewed:
-    [{{"lemma": "cat", "picto_id": "170"}}, {{"lemma": "sleep", "picto_id": "172"}}, {{"lemma": "on", "picto_id": "173"}}, {{"lemma": "sofa", "picto_id": "174"}}]
-    (removed "black": its depiction is a confusing abstract splotch that would mislead rather than help, and the color trait is not essential since the "cat" pictogram already depicts a black cat)
-
-    Example of a non-essential concept not worth adding:
-    Text: "elle range ses affaires dans le placard du fond"
-    Proposed sequence:
-    [{{"lemma": "she", "picto_id": "190"}}, {{"lemma": "tidy", "picto_id": "191"}}, {{"lemma": "thing", "picto_id": "192"}}, {{"lemma": "in", "picto_id": "193"}}, {{"lemma": "cupboard", "picto_id": "194"}}]
-    Candidates:
-    [{{"lemma": "she", "picto_id": "190"}}, {{"lemma": "tidy", "picto_id": "191"}}, {{"lemma": "thing", "picto_id": "192"}}, {{"lemma": "in", "picto_id": "193"}}, {{"lemma": "cupboard", "picto_id": "194"}}, {{"lemma": "back", "picto_id": "195", "description": "An arrow curving backwards over a grey rectangle, with no clear indication of depth or position."}}]
-    Reviewed:
-    [{{"lemma": "she", "picto_id": "190"}}, {{"lemma": "tidy", "picto_id": "191"}}, {{"lemma": "thing", "picto_id": "192"}}, {{"lemma": "in", "picto_id": "193"}}, {{"lemma": "cupboard", "picto_id": "194"}}]
-    ("back" is a modifier, not an argument of the verb, so it does not qualify for rule 4;
-    adding it is not required and the sentence reads correctly without it)
+    (a pictogram meaning "respect" is the wrong sense; replace it with one meaning liking)
 
     Example of replacing with a clearer depiction of the same lemma:
     Text: "il fait très chaud aujourd'hui"
@@ -242,19 +210,28 @@ Input text (in {source_language}):
     [{{"lemma": "hot", "picto_id": "181", "description": "A yellow sun with wavy red heat lines radiating outward."}}, {{"lemma": "hot", "picto_id": "180", "description": "A thermometer with red mercury rising to the top, indicating high temperature."}}]
     Reviewed:
     [{{"lemma": "hot", "picto_id": "181"}}]
-    (both 180 and 181 represent "hot"; the sun with heat lines is a concrete, immediately
-    recognisable scene, while a thermometer is a conventional instrument the reader has to
-    interpret — keep 181 and drop 180, never output both for the same lemma)
+    (the sun with heat lines is immediately recognisable, a thermometer is a conventional
+    instrument the reader has to interpret)
 
-    Example of reordering to match the text's meaning:
-    Text: "avant de sortir, elle éteint la lumière" (before going out, she turns off the light)
+    Example of reordering:
+    Text: "avant de sortir, elle éteint la lumière"
     Proposed sequence:
     [{{"lemma": "turn_off", "picto_id": "160"}}, {{"lemma": "light", "picto_id": "161"}}, {{"lemma": "before", "picto_id": "162"}}, {{"lemma": "leave", "picto_id": "163"}}, {{"lemma": "she", "picto_id": "164"}}]
     Candidates:
     [{{"lemma": "turn_off", "picto_id": "160"}}, {{"lemma": "light", "picto_id": "161"}}, {{"lemma": "before", "picto_id": "162"}}, {{"lemma": "leave", "picto_id": "163"}}, {{"lemma": "she", "picto_id": "164"}}]
     Reviewed:
     [{{"lemma": "before", "picto_id": "162"}}, {{"lemma": "leave", "picto_id": "163"}}, {{"lemma": "she", "picto_id": "164"}}, {{"lemma": "turn_off", "picto_id": "160"}}, {{"lemma": "light", "picto_id": "161"}}]
-    (the proposed sequence put "turn off the light" before "before leaving, she", reversing the two clauses; every pictogram is correct and kept, only their order is fixed to match the subordinate-clause-then-main-clause order of the text)
+    (the two clauses were reversed; every pictogram is kept, only the order is fixed)
+
+    Example of a final pass shortening the sequence:
+    Text: "le petit garçon mange rapidement une grosse pomme rouge"
+    Sequence after operations 1 to 5:
+    [{{"lemma": "small", "picto_id": "210"}}, {{"lemma": "boy", "picto_id": "211"}}, {{"lemma": "eat", "picto_id": "212"}}, {{"lemma": "quickly", "picto_id": "213"}}, {{"lemma": "big", "picto_id": "214"}}, {{"lemma": "red", "picto_id": "215"}}, {{"lemma": "apple", "picto_id": "216", "description": "A large red apple with a green leaf on its stem."}}]
+    Reviewed:
+    [{{"lemma": "boy", "picto_id": "211"}}, {{"lemma": "eat", "picto_id": "212"}}, {{"lemma": "apple", "picto_id": "216"}}]
+    (the message is a boy eating an apple; "small", "quickly" and "big" are qualifiers the reader
+    does not need, and "red" is already carried by the apple's own depiction — subject, verb and
+    object are all kept)
 
     Output a single JSON list with the schema:
     {json.dumps(schemas["lemma+picto"])}
@@ -336,8 +313,8 @@ def main(
         dataset_split: str = 'train',
         text_column: str = 'text',
         result_column: str = 'pictos',
-        rag_kbest: int = 5,
-        rag_max: int = 50,
+        rag_kbest: int = 3,
+        rag_max: int = 30,
         resume: bool = False,
         num_shards: int = 1,
         shard: int = 0,
