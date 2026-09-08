@@ -93,63 +93,66 @@ Input text (in {source_language}):
     "review_picto": f'''You are reviewing a first-draft pictogram sequence for Augmentative and Alternative Communication (AAC), already annotated by a first pass. Your job is to CORRECT it, not regenerate it from scratch. Stay conservative: only change what genuinely needs changing.
 
     Some entries in the proposed sequence and candidate list include a `description` field: a
-    literal, factual description of what the pictogram depicts visually. Use it for three
+    literal, factual description of what the pictogram depicts visually. Use it for two
     purposes: (a) to judge whether a pictogram's actual visual depiction would confuse or
-    mislead a reader instead of helping them, (b) to choose the clearest depiction among
-    several pictograms for the same lemma, and (c) to decide whether a pictogram is worth
-    adding at all. Never use it to invent new concepts, attributes, or narrative details.
+    mislead a reader instead of helping them, and (b) to choose the clearest depiction among
+    several pictograms for the same lemma. Never use it to invent new concepts, attributes, or narrative details.
 
     Output the complete, final, ordered sequence of pictograms (not a diff, not a list of changes) using ids from the candidate list below.
 
     Review operations, in order of priority:
     1. KEEP unchanged any pictogram from the proposed sequence that correctly and adequately
     represents a concept in the text. The proposed sequence is a reasonable draft: your job is
-    to fix what is wrong or missing, not to re-decide choices that already work. Rules 2 to 6
+    to fix what is wrong or missing, not to re-decide choices that already work. Rules 2 to 5
     below define what counts as needing a change.
     2. REMOVE a pictogram from the proposed sequence if:
     a) it is truly redundant or non-essential: a repeated marker, a filler word, an auxiliary, a determiner, or a purely grammatical preposition that carries no meaning on its own (e.g. 'de' in possession, 'à' before an indirect object)
     b) it has NO basis in the text — it does not correspond to any word, concept, or entity actually mentioned. A pictogram must always be traceable to something in the text; never keep one merely because it sounds plausible or fits the general topic
     c) its visual depiction (per its `description` field) is confusing or misleading for a reader AND the concept it represents is not essential to understanding the sentence. Only remove for this reason when both conditions hold — never remove a core noun, entity, the main verb, or a concept critical to comprehension solely because its depiction is imperfect
     Never remove a core noun, entity, or a location/direction/containment preposition (dans, dedans, sur, sous, devant, derrière, etc.) — these are never filler and always change the meaning if dropped.
-    3. REPLACE a pictogram if it is factually wrong for its concept (wrong sense) or creates a contresens (opposite meaning of the text) — even if the wrong pictogram seems "close enough" or superficially related, a wrong-sense pictogram is a critical error, not an acceptable approximation. Do not replace merely to find a marginally better fit.
-    4. ADD a missing pictogram from the candidates if a concept critical to comprehension is
-    absent from the proposed sequence: a core noun/entity (subject, object, key participant —
-    including the final object of the sentence), a location/manner marker changing the meaning,
-    a tense/negation/question marker, or the main verb. These are always added, without
-    exception: if no candidate depicts one well, add the best available one even if its
-    depiction is imperfect.
-    When several candidates offer the concept you need, pick the clearest depiction using the
-    criteria in rule 5.
-    For a secondary detail only — a modifier, an attribute, a qualifier that is not an argument
-    of the verb — you may leave the concept out if every available candidate depicts it in a way
-    that would confuse or mislead a reader. This never applies to the concepts listed above.
-    5. UPGRADE a pictogram when a candidate depicts the SAME lemma more clearly.
-    When the proposed sequence uses a pictogram for a lemma and one or more candidates
-    offer a DIFFERENT pictogram for that EXACT same lemma, compare their `description`
-    fields and keep the one that a reader would recognise fastest. Prefer, in this order:
-    a) a concrete, recognisable scene or object over an abstract symbol that has to be decoded
-    b) a depiction understandable without prior learning over a conventional sign
-    c) a depiction that could only mean this concept over one that could plausibly depict
-       several different concepts
-    d) a depiction consistent with what the sentence describes (setting, participants,
-       action) over a generic one
-    Never output two pictograms for the same lemma. Apply this rule ONLY to this
-    identical-lemma situation: it is never a licence to swap a pictogram for one under a
-    different or related lemma — that stays forbidden by rule 1.
-    6. REORDER pictograms whose relative position does not match the natural order of the text's meaning — e.g. a first-pass sequence that lists a subordinate clause after the main clause when the text states it first, or leftover pictograms stranded out of place after other pictograms were removed or added. Move each pictogram to its correct position rather than leaving it where the proposed sequence placed it; this is a repositioning, not a removal or replacement of the pictogram itself.
+    3. REPLACE a pictogram from the proposed sequence with a candidate in either of these two
+    cases:
+    a) WRONG SENSE: the pictogram is factually wrong for its concept, or creates a contresens
+    (opposite meaning of the text). Even if it seems "close enough" or superficially related, a
+    wrong-sense pictogram is a critical error, not an acceptable approximation.
+    b) CLEARER DEPICTION: a candidate depicts the SAME lemma more clearly. Compare their
+    `description` fields and keep the one a reader would recognise fastest. Prefer, in this
+    order:
+       - a concrete, recognisable scene or object over an abstract symbol that has to be decoded
+       - a depiction understandable without prior learning over a conventional sign
+       - a depiction that could only mean this concept over one that could plausibly depict
+         several different concepts
+       - a depiction consistent with what the sentence describes (setting, participants,
+         action) over a generic one
+    Case (b) applies ONLY to the identical-lemma situation: it is never a licence to swap a
+    pictogram for one under a different or related lemma. Never output two pictograms for the
+    same lemma.
+    4. ADD a pictogram only in the exceptional case where a concept the sentence cannot be
+    understood without is entirely absent from the proposed sequence: an argument of the main
+    predicate (subject, object, key participant), the main verb itself, or a tense/negation/
+    question marker the text requires. The proposed sequence is expected to already cover the
+    content of the text, so adding should be rare. Before adding anything, check that the
+    concept is genuinely absent and not already carried by another pictogram. Never add a
+    pictogram merely because a candidate offers it. When the concept is genuinely missing and
+    several candidates offer it, choose in two steps.
+    First pick the lemma: the one that most directly names the concept as the text states it,
+    not a broader category or a related notion. Second, among the pictograms available for that
+    lemma, pick the clearest depiction using the criteria in rule 3b.
+    5. REORDER pictograms whose relative position does not match the natural order of the text's meaning — e.g. a first-pass sequence that lists a subordinate clause after the main clause when the text states it first, or leftover pictograms stranded out of place after other pictograms were removed or added. Move each pictogram to its correct position rather than leaving it where the proposed sequence placed it; this is a repositioning, not a removal or replacement of the pictogram itself.
 
-    Guiding principles for all six operations:
+    Guiding principles for all five operations:
     - Never omit the core nouns and entities that form the main predicate's arguments (subject, object, key participants), including objects placed at the end of the sentence — represent them even with an approximate or composed pictogram if no exact one exists
     - Never drop prepositions or adverbs encoding location, direction, or containment
     - When representing a named entity with no exact matching pictogram, use ONLY a generic category grounded in what the text explicitly states about it (e.g. profession, role, gender) — never invent unstated attributes, traits, or narrative details not present in the text
     - Only include modality/negation markers when their absence would change or lose meaning of the text — do not add one for every candidate that offers one
     - Represent tense as a time marker (past, future...) before the verb in base form; no marker for present tense; never use conjugated/inflected forms
-    - If the text is a question, keep or add an explicit 'question' marker
+    - If the text is a question, keep or add an explicit 'question' marker, always at the END of
+      the sequence. Example: 'Tu manges ?' → you, eat, question
     - Replace pronouns/coreferences with antecedents, and named entities with hypernyms if no exact pictogram exists
     - Replace idiomatic expressions with their meaning, not a literal picto-by-picto translation
     - Do not replace or approximate numbers
     - Each pictogram should appear once, unless the same concept is repeated in the text
-    - Preserve the natural order of the text's meaning; apply rule 6 when the proposed sequence doesn't already follow it
+    - Preserve the natural order of the text's meaning; apply rule 5 when the proposed sequence doesn't already follow it
 
     Example of a correct review:
     Text: "le chat est dans la boîte"
@@ -228,9 +231,10 @@ Input text (in {source_language}):
     [{{"lemma": "she", "picto_id": "190"}}, {{"lemma": "tidy", "picto_id": "191"}}, {{"lemma": "thing", "picto_id": "192"}}, {{"lemma": "in", "picto_id": "193"}}, {{"lemma": "cupboard", "picto_id": "194"}}, {{"lemma": "back", "picto_id": "195", "description": "An arrow curving backwards over a grey rectangle, with no clear indication of depth or position."}}]
     Reviewed:
     [{{"lemma": "she", "picto_id": "190"}}, {{"lemma": "tidy", "picto_id": "191"}}, {{"lemma": "thing", "picto_id": "192"}}, {{"lemma": "in", "picto_id": "193"}}, {{"lemma": "cupboard", "picto_id": "194"}}]
-    ("back" has the right lemma for "du fond", but its depiction would read as a direction or a return, not as a position at the far end; the detail is not essential, so leaving it out is better than adding a misleading pictogram)
+    ("back" is a modifier, not an argument of the verb, so it does not qualify for rule 4;
+    adding it is not required and the sentence reads correctly without it)
 
-    Example of upgrading to a clearer depiction:
+    Example of replacing with a clearer depiction of the same lemma:
     Text: "il fait très chaud aujourd'hui"
     Proposed sequence:
     [{{"lemma": "hot", "picto_id": "180", "description": "A thermometer with red mercury rising to the top, indicating high temperature."}}]
