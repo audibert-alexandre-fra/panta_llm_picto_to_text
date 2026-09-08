@@ -151,6 +151,17 @@ Input text (in {source_language}):
        anything encoding location or direction: these carry the meaning and are never dropped for
        brevity. When in doubt about a pictogram, keep it.
 
+    7. FINAL ADD. Read the sequence one last time against the source text and check that every
+        phrase head is represented: for each noun phrase, its head noun; for each clause, its verb.
+        A head is what the phrase is about, not the words modifying it. If a head is missing, add
+        it from the candidates. This pass is only for missing heads: do not use it to restore
+        modifiers dropped by rule 6, and do not add anything that is not the head of a phrase in the
+        text.
+        Treat fixed expressions as a single unit with a single head. "Idée noire" is not an idea
+        that is black, "petite souris" is not a small mouse, "coup de main" is not a blow: the head
+        is the meaning of the whole expression, not of its parts. Represent that meaning, and never
+        add a pictogram for a component word of a fixed expression.
+
     Principles:
     - Represent tense as a marker (past, future) before the verb in base form; no marker for
       present; never inflected forms
