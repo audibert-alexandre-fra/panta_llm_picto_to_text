@@ -3,6 +3,7 @@
 src/llmtext2picto/models/*
 src/llmtext2picto/model/*
 **.json
+!descriptions_cleaned.json
 **.parquet
 *.pt
 **/*.sh

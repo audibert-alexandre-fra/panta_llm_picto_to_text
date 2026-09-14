@@ -36,7 +36,7 @@ class Gemma4Parser(ReasoningParser):
     def get_stop_token_ids(self):
         self.eos_token_ids
 
-    def from_messages(self, messages):
+    def from_messages(self, messages, reasoning=None, **kwargs):
         tokens = self.tokenizer.apply_chat_template(
             messages,
             add_generation_prompt=True,
@@ -92,7 +92,7 @@ class ChatMLParser(ReasoningParser):
     def get_stop_token_ids(self):
         self.eos_token_ids
 
-    def from_messages(self, messages):
+    def from_messages(self, messages, reasoning=None, **kwargs):
         tokens = self.tokenizer.apply_chat_template(
             messages,
             add_generation_prompt=True,
@@ -258,7 +258,7 @@ class VllmBackend(Backend):
         self.tokenizer = get_tokenizer(model)
         self.parser = ReasoningParser.for_name(reasoning_parser, self.tokenizer)
     
-    def inference(self, messages, schema=None, max_reasoning=None, reasoning='low', max_new_tokens=4096):
+    def inference(self, messages, schema=None, max_reasoning=None, reasoning='low', max_new_tokens=4096, temperature=1.0):
         from vllm import SamplingParams
         from vllm.sampling_params import StructuredOutputsParams
 
@@ -267,12 +267,12 @@ class VllmBackend(Backend):
 
         sampling = SamplingParams(
             max_tokens=max_new_tokens,
-            temperature=1,
+            temperature=temperature,
             stop_token_ids=self.parser.get_stop_token_ids(),
             structured_outputs=StructuredOutputsParams(grammar=grammar) if grammar is not None else None,
         )
 
-        prefill_ids = self.parser.from_messages(messages)
+        prefill_ids = self.parser.from_messages(messages, reasoning=reasoning)
         #print([self.tokenizer.decode(x) for x in prefill_ids])
         # clip to max tokens
         max_length = self.llm.llm_engine.model_config.max_model_len + max_new_tokens
@@ -292,24 +292,26 @@ class VllmBackend(Backend):
             messages_list: list,
             schema=None,
             max_reasoning=None,
-            max_new_tokens: int=4096
+            max_new_tokens: int=4096,
+            reasoning: str='low',
+            temperature: float=1.0,
         ):
         # Define Grammar
         grammar = self.parser.get_grammar(schema, max_reasoning) if self.parser is not None else None
         prefill_batch = []
         # Prepare les messages
         for messages in messages_list:
-            prefill_ids = self.parser.from_messages(messages)
+            prefill_ids = self.parser.from_messages(messages, reasoning=reasoning)
             max_length = self.llm.llm_engine.model_config.max_model_len + max_new_tokens
             if len(prefill_ids) > max_length:
                 print(f'WARNING clipping prompt {len(prefill_ids)} -> {max_length}', file=sys.stderr)
                 prefill_ids = prefill_ids[-max_length:]
-            prefill_batch.append(prefill_ids) 
+            prefill_batch.append(prefill_ids)
 
-        # Greedy decoding with BMF
+        # Greedy decoding
         sampling = SamplingParams(
             max_tokens=max_new_tokens,
-            temperature=1,
+            temperature=temperature,
             stop_token_ids=self.parser.get_stop_token_ids(),
             structured_outputs=StructuredOutputsParams(grammar=grammar) if grammar is not None else None,
         )
