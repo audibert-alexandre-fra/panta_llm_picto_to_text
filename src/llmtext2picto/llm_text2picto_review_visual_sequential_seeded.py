@@ -536,7 +536,6 @@ def main(
                     assert len(parsed) > 0
                     validate(instance=parsed, schema=schemas["lemma+definition"])
                     all_definitions.append([x['lemma'] + ': ' + x['definition'] for x in parsed])
-                    logger.debug("Instance %s CONCEPTS: %s", instance_id, all_definitions[-1])
                     valid_batch.append(instance)
                     valid_instance_ids.append(instance_id)
                 except Exception as e:
@@ -590,8 +589,6 @@ def main(
                     if len(candidates) > rag_max:
                         candidates = candidates[:rag_max]
                 pictos = strip_descriptions(resolved)
-                logger.info("Instance %s SEED: %d pictograms -> %s",
-                            instance_id, len(pictos), lemma_string(pictos))
                 draft_batch.append(instance)
                 draft_ids.append(instance_id)
                 draft_candidates.append(candidates)
@@ -609,9 +606,6 @@ def main(
             batch_proposed = [enrich_with_descriptions(p, descriptions) for p in draft_result]
             candidates_as_dict = [{c['picto_id']: c for c in candidates} for candidates in batch_candidates]
 
-            for instance_id, proposed in zip(instance_ids, batch_proposed):
-                logger.debug("Instance %s: proposed=%s", instance_id, lemma_string(proposed))
-
             # Step 3a: REPLACE — swap wrong-sense or poorly-depicted pictograms only.
             messages = [
                 [{"role": "user", "content": prompts["replace_picto"]
@@ -625,16 +619,11 @@ def main(
             replace_batch, replace_ids, replace_candidates, replace_result = [], [], [], []
             for instance, instance_id, proposed, candidates, cand_dict, (reasoning_text, response) in zip(
                     batch, instance_ids, batch_proposed, batch_candidates, candidates_as_dict, outputs):
-                logger.debug("Instance %s REPLACE reasoning:\n%s", instance_id, reasoning_text)
-                log('replace', instance_id, response)
                 try:
                     parsed = parse_json(response)
                     validate(instance=parsed, schema=schemas["lemma+picto"])
                     pictos = strip_descriptions(parsed)
                     assert all(p['picto_id'] in cand_dict for p in pictos), "picto not found in candidates"
-                    changed = sum(1 for before, after in zip(proposed, pictos) if before['picto_id'] != after['picto_id'])
-                    logger.info("Instance %s REPLACE: %d/%d replaced -> %s",
-                                instance_id, changed, len(pictos), lemma_string(pictos))
                     replace_batch.append(instance)
                     replace_ids.append(instance_id)
                     replace_candidates.append(candidates)
@@ -662,8 +651,6 @@ def main(
                 cand_dict = {c['picto_id']: c for c in candidates}
                 for p in sequence:
                     cand_dict.setdefault(p['picto_id'], p)
-                logger.debug("Instance %s ADD reasoning:\n%s", instance_id, reasoning_text)
-                log('add', instance_id, response)
                 try:
                     parsed = parse_json(response)
                     assert len(parsed) > 0
@@ -671,11 +658,6 @@ def main(
                     pictos = [x['picto_id'] for x in parsed]
                     assert all(picto in cand_dict for picto in pictos), "picto not found"
                     pictos = collapse_consecutive_duplicates(pictos, cand_dict)
-                    added = set(pictos) - {p['picto_id'] for p in sequence}
-                    logger.info("Instance %s ADD: %d -> %d (added: %s) -> %s",
-                                instance_id, len(sequence), len(pictos),
-                                lemma_string([cand_dict[p] for p in added]),
-                                ' '.join(cand_dict[p]['lemma'].replace(' ', '_') for p in pictos))
                     add_batch.append(instance)
                     add_ids.append(instance_id)
                     add_result.append([{'lemma': cand_dict[p]['lemma'], 'picto_id': p} for p in pictos])
@@ -698,8 +680,6 @@ def main(
             for instance, instance_id, sequence, (reasoning_text, response) in zip(
                     add_batch, add_ids, add_result, outputs):
                 cand_dict = {p['picto_id']: p for p in sequence}
-                logger.debug("Instance %s REMOVE reasoning:\n%s", instance_id, reasoning_text)
-                log('remove', instance_id, response)
                 try:
                     parsed = parse_json(response)
                     assert len(parsed) > 0
@@ -707,9 +687,6 @@ def main(
                     pictos = strip_descriptions(parsed)
                     input_ids = {p['picto_id'] for p in sequence}
                     assert all(p['picto_id'] in input_ids for p in pictos), "REMOVE introduced a new picto_id"
-                    removed = [p for p in sequence if p['picto_id'] not in {x['picto_id'] for x in pictos}]
-                    logger.info("Instance %s REMOVE: kept %d/%d (removed: %s) -> %s",
-                                instance_id, len(pictos), len(sequence), lemma_string(removed), lemma_string(pictos))
                     pictos_ids = [p['picto_id'] for p in pictos]
                     tokens = [cand_dict[x]['lemma'].replace(' ', '_') for x in pictos_ids]
                     out = instance.copy()
@@ -718,7 +695,6 @@ def main(
                     out['id'] = instance_id
                     out['flags'] = {'do_rag': True, 'visual_review': True, 'sequential_review': True, 'draft_from_rag': False, 'seeded_from_picto': True}
                     out["classe"] = instance.get("classe", "unknown")
-                    log('final', instance_id, json.dumps(out, indent=2))
                     processed.append(out)
                     success += 1
                 except Exception as e:
