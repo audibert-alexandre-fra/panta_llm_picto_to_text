@@ -9,7 +9,7 @@ def merged_parquet_dataset(name: str, block_size: int = 5) -> None:
     output_dir = current_path / "merged_dataset"
     output_dir.mkdir(exist_ok=True)
 
-    pattern = re.compile(rf'{re.escape(name)}_([0-9]+)\.parquet')
+    pattern = re.compile(rf'{re.escape(name)}_([0-9]+)_grammar\.parquet')
     shard_files = []
     for file_path in current_path.iterdir():
         match = pattern.fullmatch(file_path.name)
