@@ -1,6 +1,0 @@
-datasets>=4.8.4
-fire>=0.7.1
-instanttensor>=0.1.8
-jsonschema>=4.26.0
-sentence-transformers>=5.4.1
-vllm>=0.19.0

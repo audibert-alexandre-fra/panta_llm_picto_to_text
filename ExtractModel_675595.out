@@ -1,2 +1,0 @@
-Fetching 37 files:   0%|          | 0/37 [00:00<?, ?it/s]Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
-Fetching 37 files:   3%|▎         | 1/37 [00:00<00:18,  1.95it/s]slurmstepd: error: *** JOB 675595 ON idrsrv05 CANCELLED AT 2026-05-09T02:44:18 DUE TO TIME LIMIT ***
