@@ -5,6 +5,7 @@ import json
 import sys
 import traceback
 import logging
+import re
 import time
 
 from jsonschema import validate
@@ -388,6 +389,21 @@ HOW TO BUILD THE SEQUENCE
 8. Keep the order of the sentence. Never output two pictograms for the same unit. Use only
    picto_ids from the candidate list.
 
+9. Never render a French auxiliary (avoir/être in a compound tense), a copula before an
+   adjective or state, an article, 'of'/'de', the euphonic '-t-', 'est-ce que', or a pronoun that
+   only repeats a subject already present in an inverted question.
+
+FINAL CHECK — before answering, read the sequence as the reader would and verify:
+- Negation: if the text is negative (ne ... pas / plus / jamais / rien / personne, sans, ni),
+  the sequence shows it exactly once — either a negation pictogram or a lemma that is itself
+  negative ('dislike', 'nothing'). Never both.
+- "ne ... plus" is a negation exactly like "ne ... pas": it is rendered by ONE negation
+  pictogram ('no') and nothing else. The 'plus' of "ne ... plus" is never a 'more', 'plus' or
+  '+' pictogram: that pictogram means addition or comparison ("plus de sucre", "le plus grand")
+  and only renders 'plus' when there is no 'ne'.
+- Every participant and the object of every verb in the text is present.
+- Nothing in the sequence is absent from the text.
+
 EXAMPLES (candidate lists abridged)
 
 Text: "est-ce que ton chat a mangé les croquettes ?"
@@ -444,13 +460,38 @@ than leaving a gap — but never one that only shares a word root or substring w
 articles, auxiliaries, copulas or empty verbs. Most drafts need nothing added.
 
 PASS 3 — REMOVE what carries no meaning
-Remove articles, partitives, auxiliaries, repeated markers, purely grammatical prepositions
-(possessive 'de', 'à' before an indirect object), light verbs whose meaning is entirely in their
-complement (avoir faim, faire attention, il fait beau), entries with no basis in the text, and
-redundant qualifiers already visible in another pictogram. Never remove: possessives, negation,
-tense and question markers, causative verbs, the agent 'par', prepositions carrying a relation
-('avec', 'sans', 'dans', 'sur', 'pour', 'contre'), the participants, or a verb that is the only
-predicate of its clause. The 'question' marker always stays, at the end.
+Remove:
+- articles, partitives and empty prepositions ('the', 'a', 'some', 'of', 'at_the', possessive
+  'de', 'à' before an indirect object, 'de' before an infinitive);
+- auxiliaries: in a compound tense the 'past' / 'future' marker already carries the tense, so an
+  'have' or 'be' standing for avoir/être as auxiliary goes ("a-t-il vu" -> past, see);
+- light verbs whose meaning is entirely in their complement (avoir + sensation or symptom,
+  avoir faim, faire attention, il fait beau). A copula 'be' linking a subject to its attribute
+  (X est Y) may stay: it tells the reader the attribute applies to the subject;
+- leftovers of French question inversion: a pronoun that only repeats a subject already present
+  ("le chien aboie-t-il" -> dog, bark: no 'he'), the euphonic '-t-', 'est-ce que';
+- entries with no basis in the text, and qualifiers already visible in another pictogram.
+Qualifiers that change the meaning are not redundant and stay: intensity ('too much', 'very'),
+quantity and totality ('all', 'one', 'other', numbers), sequence ('after', 'then'), and any
+adjective that tells which thing or what kind is meant.
+Never remove: possessives, negation, tense and question markers, causative verbs, the agent
+'par', prepositions carrying a relation ('avec', 'sans', 'dans', 'sur', 'pour', 'contre',
+'entre'), the participants, or a verb that is the only predicate of its clause (aller bien,
+avoir = possess). The 'question' marker always stays, at the end.
+
+FINAL CHECK — before answering, read the final sequence as the reader would and verify:
+- Negation: if the text is negative (ne ... pas / plus / jamais / rien / personne, sans, ni),
+  the sequence shows it exactly once — either a negation pictogram ('no', 'no more', 'never',
+  'nobody'...) or a lemma that is itself negative ('dislike', 'nothing'). Never both: 'no' +
+  'dislike' means the opposite.
+- "ne ... plus" is a negation exactly like "ne ... pas": it is rendered by ONE negation
+  pictogram ('no') and nothing else. The 'plus' of "ne ... plus" is never a 'more', 'plus' or
+  '+' pictogram: that pictogram means addition or comparison ("plus de sucre", "le plus grand")
+  and only renders 'plus' when there is no 'ne'.
+- Tense: 'past' or 'future' is placed directly before the verb it modifies, not in front of the
+  subject; no marker for the present.
+- Every participant and the object of every verb in the text is present.
+- Nothing in the sequence is absent from the text.
 
 Keep the sentence order. Never output two pictograms for the same concept.
 
@@ -542,6 +583,27 @@ def lemma_string(items):
     return ' '.join(item['lemma'].replace(' ', '_') for item in items)
 
 
+# "ne ... plus" is a plain negation: its 'plus' must never surface as the additive
+# 'more' / '+' pictogram, and the sentence needs exactly one negation pictogram.
+NE_PLUS = re.compile(r"\bn(?:e\b|')[^.?!,;]*?\bplus\b", re.IGNORECASE)
+PLUS_LEMMAS = {'more', 'plus', 'plus sign', '+'}
+NEGATION_LEMMAS = {'no', 'not', 'never', 'nothing', 'nobody', 'no more', 'dislike', 'neither'}
+NEGATION_PICTO = '5526'  # 'no'
+
+
+def fix_ne_plus(text, sequence, matcher):
+    if not NE_PLUS.search(text):
+        return sequence
+    positions = [i for i, p in enumerate(sequence) if p['lemma'].strip().lower() in PLUS_LEMMAS]
+    if not positions:
+        return sequence
+    fixed = [p for i, p in enumerate(sequence) if i not in positions]
+    if not any(p['lemma'].strip().lower() in NEGATION_LEMMAS for p in fixed):
+        no = matcher.lookup([NEGATION_PICTO])[0]
+        fixed.insert(positions[0], {'lemma': no['lemma'], 'picto_id': NEGATION_PICTO})
+    return fixed
+
+
 DRAFT_MODES = ('seed', 'llm')
 REVIEW_MODES = ('sequential', 'merged', 'remove', 'none')
 
@@ -561,9 +623,9 @@ class Pipeline:
     review='none'      : the first sequence is the final one
     """
 
-    def __init__(self, llm, matcher, descriptions, logger, draft='seed', review='sequential',
+    def __init__(self, llm, matcher, descriptions, logger, draft='seed', review='merged',
                  rag_kbest=5, rag_max=100, reasoning='low', max_new_tokens=8192,
-                 text_column='text'):
+                 text_column='text', constrain_ids=False):
         assert draft in DRAFT_MODES, draft
         assert review in REVIEW_MODES, review
         self.llm, self.matcher, self.descriptions, self.logger = llm, matcher, descriptions, logger
@@ -571,6 +633,9 @@ class Pipeline:
         self.rag_kbest, self.rag_max = rag_kbest, rag_max
         self.reasoning, self.max_new_tokens = reasoning, max_new_tokens
         self.text_column = text_column
+        # constrain_ids: picto_id is decoded from an enum of the instance's allowed ids,
+        # so the model cannot output an id outside the candidate pool.
+        self.constrain_ids = constrain_ids
         self.timings = {}
 
     def _generate(self, step, messages, schema):
@@ -629,26 +694,61 @@ class Pipeline:
         self.timings['rag'] = self.timings.get('rag', 0.0) + time.perf_counter() - start
         return kept
 
+    def _allowed_ids(self, s, subset_of_input):
+        return [p['picto_id'] for p in s['sequence']] if subset_of_input else list(s['cand_dict'])
+
+    def _parse_ids(self, step, s, response, subset_of_input):
+        """Return the allowed picto_ids of one response; raise on unusable output."""
+        parsed = parse_json(response)
+        assert len(parsed) > 0
+        validate(instance=parsed, schema=schemas["lemma+picto"])
+        ids = [p['picto_id'] for p in parsed]
+        allowed = {p['picto_id'] for p in s['sequence']} if subset_of_input else s['cand_dict']
+        # An id outside the pool is dropped rather than losing the whole instance
+        # (it is almost always a single hallucination).
+        rejected = [i for i in ids if i not in allowed]
+        if rejected:
+            self.logger.warning("Step %s %s: dropped ids not in pool %s", step, s['id'], rejected)
+            ids = [i for i in ids if i in allowed]
+        assert ids, f"{step}: no allowed picto"
+        return collapse_consecutive_duplicates(ids, s['cand_dict'])
+
     def _apply(self, step, states, prompt_name, fields_fn, subset_of_input=False):
-        """Run one LLM correction step; on failure the instance is dropped."""
-        outputs = self._generate(step, [
-            self._prompt(prompt_name, s['text'], **fields_fn(s)) for s in states
-        ], schemas["lemma+picto"])
+        """Run one LLM correction step; on failure the previous sequence is kept."""
+        if not states:
+            return []
+        schema = schemas["lemma+picto"]
+        if self.constrain_ids:
+            schema = []
+            for s in states:
+                one = json.loads(json.dumps(schemas["lemma+picto"]))
+                one['items']['properties']['picto_id'] = {"type": "string",
+                                                          "enum": sorted(set(self._allowed_ids(s, subset_of_input)))}
+                schema.append(one)
+        messages = [self._prompt(prompt_name, s['text'], **fields_fn(s)) for s in states]
+        start = time.perf_counter()
+        outputs = self.llm.inference_batch(
+            messages, schema, max_new_tokens=self.max_new_tokens, reasoning=self.reasoning,
+            temperature=0.0)
+        self.timings[step] = self.timings.get(step, 0.0) + time.perf_counter() - start
         kept = []
-        for s, (reasoning_text, response) in zip(states, outputs):
+        for s, (_, response) in zip(states, outputs):
             try:
-                parsed = parse_json(response)
-                assert len(parsed) > 0
-                validate(instance=parsed, schema=schemas["lemma+picto"])
-                ids = [p['picto_id'] for p in parsed]
-                allowed = {p['picto_id'] for p in s['sequence']} if subset_of_input else s['cand_dict']
-                assert all(i in allowed for i in ids), f"{step}: picto not allowed"
-                ids = collapse_consecutive_duplicates(ids, s['cand_dict'])
+                ids = self._parse_ids(step, s, response, subset_of_input)
+            except Exception as e:
+                self.logger.error("Step %s parse error %s: %s", step, s['id'], e)
+                ids = None
+            if ids is not None:
                 s['sequence'] = [{'lemma': s['cand_dict'][i]['lemma'], 'picto_id': i} for i in ids]
                 s['trace'][step] = lemma_string(s['sequence'])
                 kept.append(s)
-            except Exception as e:
-                self.logger.error("Step %s parse error %s: %s", step, s['id'], e)
+            else:
+                # Fall back to the current sequence (or the seed for compose) instead of dropping.
+                previous = s.get('sequence') or s.get('seed')
+                if previous:
+                    s['sequence'] = previous
+                    s['trace'][step] = 'FALLBACK'
+                    kept.append(s)
         return kept
 
     def run(self, instances, ids):
@@ -689,6 +789,10 @@ class Pipeline:
 
         results = []
         for s in states:
+            fixed = fix_ne_plus(s['text'], s['sequence'], self.matcher)
+            if fixed != s['sequence']:
+                s['sequence'] = fixed
+                s['trace']['ne_plus'] = lemma_string(fixed)
             out = dict(s['instance'])
             out['pictos'] = [p['picto_id'] for p in s['sequence']]
             out['tokens'] = lemma_string(s['sequence'])
@@ -705,13 +809,14 @@ def main(
         output_path: str,
         model: str = 'openai/gpt-oss-120b',
         matcher_model: str = 'matcher.pt',
+        matcher_device: str = 'cpu',
         descriptions_path: str = None,
         dataset_path: str = 'Propicto/propicto-commonvoice',
         dataset_split: str = 'train',
         text_column: str = 'text',
         result_column: str = 'pictos',
         draft: str = 'seed',
-        review: str = 'sequential',
+        review: str = 'merged',
         rag_kbest: int = 5,
         rag_max: int = 100,
         batch_size: int = BATCH_SIZE,
@@ -757,7 +862,9 @@ def main(
 
     llm = llm_backend.Backend.for_name(backend, model, max_length=max_length, reasoning_parser=reasoning_parser,
                                        gpu_memory_utilization=gpu_memory_utilization)
-    matcher = Matcher(matcher_model, device='cpu')
+    # 'cuda' is ~10x faster for RAG and fits next to the LLM when
+    # gpu_memory_utilization leaves ~2 GB free (embedding model is 0.6B).
+    matcher = Matcher(matcher_model, device=matcher_device)
     logger.info("Matcher loaded from %s", matcher_model)
 
     if dataset_path.endswith('.parquet'):

@@ -1,0 +1,9 @@
+{"tag": "baseline", "output": "bench/gpt-oss-120b__llm-merged.parquet", "missing": 3, "judge_rank_all": 1.665, "judge_rank_hq": 1.826, "n_judged": 121}
+{"tag": "baseline", "output": "bench/gpt-oss-120b__llm-none.parquet", "missing": 1, "judge_rank_all": 1.678, "judge_rank_hq": 1.804, "n_judged": 121}
+{"tag": "baseline", "output": "bench/gpt-oss-120b__llm-remove.parquet", "missing": 3, "judge_rank_all": 1.963, "judge_rank_hq": 2.0, "n_judged": 121}
+{"tag": "baseline", "output": "bench/gpt-oss-120b__llm-sequential.parquet", "missing": 2, "judge_rank_all": 1.921, "judge_rank_hq": 2.12, "n_judged": 121}
+{"tag": "baseline", "output": "bench/gpt-oss-120b__seed-merged.parquet", "missing": 0, "judge_rank_all": 1.566, "judge_rank_hq": 1.598, "n_judged": 121}
+{"tag": "baseline", "output": "bench/gpt-oss-120b__seed-sequential.parquet", "missing": 0, "judge_rank_all": 1.901, "judge_rank_hq": 1.793, "n_judged": 121}
+{"tag": "ref", "output": "bench/sys3.json", "missing": 0, "judge_rank_all": 1.897, "judge_rank_hq": 1.967, "n_judged": 121}
+{"tag": "v4", "output": "bench/dev/v4__llm-merged.parquet", "s_per_sentence": 1.336, "n_ok": 121, "missing": 0, "judge_rank_all": 1.657, "judge_rank_hq": 1.728, "n_judged": 121}
+{"tag": "v4", "output": "bench/dev/v4__seed-merged.parquet", "s_per_sentence": 0.643, "n_ok": 121, "missing": 0, "judge_rank_all": 1.645, "judge_rank_hq": 1.739, "n_judged": 121}

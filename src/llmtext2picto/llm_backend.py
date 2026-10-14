@@ -58,9 +58,13 @@ class ChatTemplateParser(ReasoningParser):
     def from_messages(self, messages, reasoning=None, **kwargs):
         think = self.think and reasoning != 'no'
         try:
-            return self.tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=True, enable_thinking=think)
+            ids = self.tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=True, enable_thinking=think)
         except TypeError:
-            return self.tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=True)
+            ids = self.tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=True)
+        # transformers>=5 returns a BatchEncoding instead of a list of ids
+        if hasattr(ids, 'keys') and 'input_ids' in ids:
+            ids = ids['input_ids']
+        return list(ids)
 
     def to_result(self, generated_ids):
         text = self.tokenizer.decode(list(generated_ids), skip_special_tokens=False)
@@ -310,8 +314,11 @@ class VllmBackend(Backend):
                            max_model_len=max_length, gpu_memory_utilization=gpu_memory_utilization,
                            limit_mm_per_prompt={'image': 0})
         else:
+            # VLLM_BATCH_INVARIANT=1 makes greedy decoding independent of batch composition
+            # (reproducible runs); it requires an explicit attention backend.
+            extra = {'attention_config': {'backend': 'FLASH_ATTN'}} if os.environ.get('VLLM_BATCH_INVARIANT') == '1' else {}
             self.llm = LLM(model=model, load_format=os.environ.get('VLLM_LOAD_FORMAT', 'instanttensor'),
-                           max_model_len=max_length, gpu_memory_utilization=gpu_memory_utilization)
+                           max_model_len=max_length, gpu_memory_utilization=gpu_memory_utilization, **extra)
         self.max_length = max_length
         self.tokenizer = self.llm.get_tokenizer()
         self.generated_tokens = 0
@@ -355,8 +362,12 @@ class VllmBackend(Backend):
             reasoning: str='low',
             temperature: float=1.0,
         ):
-        # Define Grammar
-        grammar = self.parser.get_grammar(schema, max_reasoning) if self.parser is not None else None
+        # Define Grammar; `schema` may be a list with one schema per message
+        # (e.g. picto_id restricted to each instance's own candidates).
+        if isinstance(schema, list):
+            grammars = [self.parser.get_grammar(s, max_reasoning) for s in schema]
+        else:
+            grammars = [self.parser.get_grammar(schema, max_reasoning) if self.parser is not None else None]
         prefill_batch = []
         # Prepare les messages
         for messages in messages_list:
@@ -368,12 +379,14 @@ class VllmBackend(Backend):
             prefill_batch.append(prefill_ids)
 
         # Greedy decoding
-        sampling = SamplingParams(
+        sampling = [SamplingParams(
             max_tokens=max_new_tokens,
             temperature=temperature,
             stop_token_ids=self.parser.get_stop_token_ids(),
             structured_outputs=StructuredOutputsParams(grammar=grammar) if grammar is not None else None,
-        )
+        ) for grammar in grammars]
+        if len(sampling) == 1:
+            sampling = sampling[0]
         
         # LLM generate for batching
         outputs = self.llm.generate(

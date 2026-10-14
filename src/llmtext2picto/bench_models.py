@@ -38,9 +38,11 @@ MODELS = {
 def main(model_name, configs='seed-sequential,seed-merged,llm-none,llm-merged',
          dataset_path='eval_all.json', out_dir='bench', descriptions_path='../../descriptions_cleaned.json',
          matcher_model='matcher.pt', max_length=16384, max_new_tokens=8192, batch_size=256,
-         gpu_memory_utilization=0.9, variants=''):
+         gpu_memory_utilization=0.9, variants='', constrain_ids=False, tag=''):
     """variants: extra comma-separated model names sharing the same weights
-    (e.g. qwen3-32b-nothink after qwen3-32b), run without reloading."""
+    (e.g. qwen3-32b-nothink after qwen3-32b), run without reloading.
+    constrain_ids: decode picto_id from an enum of each instance's candidates.
+    tag: suffix appended to the output names (e.g. '-c' for constrained runs)."""
     os.makedirs(out_dir, exist_ok=True)
     logger = logging.getLogger('bench')
     logger.addHandler(logging.StreamHandler(sys.stderr))
@@ -60,10 +62,14 @@ def main(model_name, configs='seed-sequential,seed-merged,llm-none,llm-merged',
         assert MODELS[name][0] == path, f'{name} does not share weights with {model_name}'
         llm.parser = llm_backend.ReasoningParser.for_name(MODELS[name][1], llm.tokenizer)
         reasoning = MODELS[name][2]
+        # Without reasoning, a JSON answer never needs thousands of tokens: a cap
+        # stops the rare repetition loops (Mistral) from stalling a whole batch.
+        step_tokens = min(max_new_tokens, 2048) if reasoning == 'no' else max_new_tokens
         for config in configs.split(','):
             draft, review = config.split('-')
             pipeline = Pipeline(llm, matcher, descriptions, logger, draft=draft, review=review,
-                                reasoning=reasoning, max_new_tokens=max_new_tokens)
+                                reasoning=reasoning, max_new_tokens=step_tokens,
+                                constrain_ids=constrain_ids)
             tokens_before = llm.generated_tokens
             t0 = time.perf_counter()
             results = []
@@ -72,11 +78,11 @@ def main(model_name, configs='seed-sequential,seed-merged,llm-none,llm-merged',
                 ids = [f'{dataset_path}:{i + j}' for j in range(len(batch))]
                 results += pipeline.run(batch, ids)
             wall = time.perf_counter() - t0
-            out_path = f'{out_dir}/{name}__{config}.parquet'
+            out_path = f'{out_dir}/{name}__{config}{tag}.parquet'
             if results:
                 Dataset.from_list(results).to_parquet(out_path)
             record = {
-                'model': name, 'config': config, 'n_in': len(instances), 'n_ok': len(results),
+                'model': name, 'config': config + tag, 'constrain_ids': constrain_ids, 'n_in': len(instances), 'n_ok': len(results),
                 'wall_s': round(wall, 1), 's_per_sentence': round(wall / len(instances), 3),
                 'gen_tokens': llm.generated_tokens - tokens_before,
                 'gen_tokens_per_sentence': round((llm.generated_tokens - tokens_before) / len(instances), 1),

@@ -59,9 +59,11 @@ Output JSON: {{"ranking": ["<best>", "...", "...", "<worst>"]}}'''
 
 class Judge:
     def __init__(self, model='openai/gpt-oss-120b', parser='gpt-oss', reasoning='medium',
-                 matcher_model='matcher.pt', descriptions_path='../../descriptions_cleaned.json', n_perm=2):
-        self.llm = llm_backend.Backend.for_name('vllm', model, max_length=16384, reasoning_parser=parser,
-                                                gpu_memory_utilization=0.9)
+                 matcher_model='matcher.pt', descriptions_path='../../descriptions_cleaned.json', n_perm=2,
+                 llm=None):
+        # llm: an already loaded backend (e.g. shared with the pipeline in dev_server.py)
+        self.llm = llm or llm_backend.Backend.for_name('vllm', model, max_length=16384, reasoning_parser=parser,
+                                                       gpu_memory_utilization=0.9)
         self.reasoning, self.n_perm = reasoning, n_perm
         self.matcher = Matcher(matcher_model, device='cpu')
         self.descriptions = read_descriptions(descriptions_path)
@@ -109,8 +111,9 @@ def summarize(ranks, data, col, min_kendall=0.5):
             'n_judged': int((~np.isnan(ranks[:, col])).sum())}
 
 
-def calibrate(ranking_path='../../ranking_with_scores.json', out='bench/judge_calibration.json', **kw):
-    judge = Judge(**kw)
+def calibrate(ranking_path='../../ranking_with_scores.json', out='bench/judge_calibration.json', judge=None, **kw):
+    own = judge is None
+    judge = judge or Judge(**kw)
     data = load_ranking(ranking_path)
     items = [(e['sentence'], [systems(e)[k][0] for k in (1, 2, 3, 4)]) for e in data]
     ranks = judge.rank(items)
@@ -122,13 +125,18 @@ def calibrate(ranking_path='../../ranking_with_scores.json', out='bench/judge_ca
         report[f'sys{k}'] = {'human_all': round(float(human[:, col].mean()), 3), **summarize(ranks, data, col)}
     print(json.dumps(report, indent=1))
     json.dump(report, open(out, 'w'), indent=1)
-    judge.llm.cleanup()
+    if own:
+        judge.llm.cleanup()
 
 
-def score(*outputs, ranking_path='../../ranking_with_scores.json', out='bench/judge_scores.jsonl', **kw):
-    """Judge every output file as system X in {1, 2, 4, X}; X in column 2 (system 3's slot)."""
+def score(*outputs, ranking_path='../../ranking_with_scores.json', out='bench/judge_scores.jsonl',
+          do_calibrate=False, **kw):
+    """Judge every output file as system X in {1, 2, 4, X}; X in column 2 (system 3's slot).
+    --do_calibrate runs calibrate() first with the same loaded judge."""
     files = sorted({f for pattern in outputs for f in glob.glob(pattern)})
     judge = Judge(**kw)
+    if do_calibrate:
+        calibrate(ranking_path, judge=judge)
     data = load_ranking(ranking_path)
     # reference: the original system 3 judged in the same setting
     files = ['__sys3__'] + files
