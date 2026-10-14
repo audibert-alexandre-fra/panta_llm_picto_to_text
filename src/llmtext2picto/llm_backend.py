@@ -24,9 +24,64 @@ class ReasoningParser:
     @classmethod
     def for_name(cls, name, tokenizer):
         if name == 'chatml': return ChatMLParser(tokenizer)
+        elif name == 'think': return ChatTemplateParser(tokenizer, think=True)
+        elif name == 'nothink': return ChatTemplateParser(tokenizer, think=False)
         elif name == 'gpt-oss': return GptOssParser(tokenizer)
         elif name == 'gemma4': return Gemma4Parser(tokenizer)
         else: raise NotImplemented("Unsupported parser")
+
+def _schema_ebnf(schema, rule_name='answer_content'):
+    import xgrammar
+    if schema is None:
+        return rule_name + r' ::= ([^\n] | "\n" )*'
+    ebnf = str(xgrammar.Grammar.from_json_schema(schema, max_whitespace_cnt=1))
+    assert rule_name + " ::=" not in ebnf
+    return re.sub(r'(^|\n)\s*root\s*::=', r'\1' + rule_name + ' ::=', ebnf)
+
+
+class ChatTemplateParser(ReasoningParser):
+    """Model-agnostic parser relying on the tokenizer's own chat template.
+
+    think=True: the model reasons inside <think>...</think> before answering
+    (Qwen3, DeepSeek-R1-Distill). think=False: no reasoning, the constrained
+    answer starts right away (Mistral-Small, Qwen3 with enable_thinking=False).
+    """
+    SPECIAL = re.compile(r'<\|[^|>]*\|>|<｜[^｜]*｜>|</s>|<s>')
+
+    def __init__(self, tokenizer, think=True):
+        self.tokenizer = tokenizer
+        self.think = think
+
+    def get_stop_token_ids(self):
+        return None
+
+    def from_messages(self, messages, reasoning=None, **kwargs):
+        think = self.think and reasoning != 'no'
+        try:
+            return self.tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=True, enable_thinking=think)
+        except TypeError:
+            return self.tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=True)
+
+    def to_result(self, generated_ids):
+        text = self.tokenizer.decode(list(generated_ids), skip_special_tokens=False)
+        if '</think>' in text:
+            reasoning, response = text.rsplit('</think>', 1)
+        else:
+            reasoning, response = '', text
+        reasoning = self.SPECIAL.sub('', reasoning.replace('<think>', '')).strip()
+        return reasoning, self.SPECIAL.sub('', response).strip()
+
+    def get_grammar(self, schema=None, max_reasoning=None):
+        if not self.think:
+            return 'root ::= answer_content\n' + _schema_ebnf(schema)
+        response_ebnf = r'''
+            root ::= reasoning answer
+            reasoning ::= reasoning_text "</think>" [ \n]*
+            answer ::= answer_content
+            reasoning_text ::= ( [^<] | "<" [^/] )*
+        '''
+        return response_ebnf + '\n' + _schema_ebnf(schema)
+
 
 class Gemma4Parser(ReasoningParser):
     def __init__(self, tokenizer):
@@ -249,13 +304,17 @@ class VllmBackend(Backend):
         os.environ['VLLM_LOGGING_LEVEL'] = 'ERROR'
         os.environ.setdefault('PYTORCH_ALLOC_CONF', 'expandable_segments:True')
         from vllm import LLM
-        self.llm = LLM(model=model, load_format='instanttensor', max_model_len=max_length, gpu_memory_utilization=gpu_memory_utilization)
+        if os.path.exists(os.path.join(model, 'params.json')) and not os.path.exists(os.path.join(model, 'config.json')):
+            # native Mistral checkpoint (consolidated.safetensors + tekken.json)
+            self.llm = LLM(model=model, tokenizer_mode='mistral', config_format='mistral', load_format='mistral',
+                           max_model_len=max_length, gpu_memory_utilization=gpu_memory_utilization,
+                           limit_mm_per_prompt={'image': 0})
+        else:
+            self.llm = LLM(model=model, load_format=os.environ.get('VLLM_LOAD_FORMAT', 'instanttensor'),
+                           max_model_len=max_length, gpu_memory_utilization=gpu_memory_utilization)
         self.max_length = max_length
-
-        #from transformers import AutoTokenizer
-        #self.tokenizer = AutoTokenizer.from_pretrained(model)
-        from vllm.transformers_utils.tokenizer import get_tokenizer
-        self.tokenizer = get_tokenizer(model)
+        self.tokenizer = self.llm.get_tokenizer()
+        self.generated_tokens = 0
         self.parser = ReasoningParser.for_name(reasoning_parser, self.tokenizer)
     
     def inference(self, messages, schema=None, max_reasoning=None, reasoning='low', max_new_tokens=4096, temperature=1.0):
@@ -323,6 +382,7 @@ class VllmBackend(Backend):
             use_tqdm=False,
         )
         
+        self.generated_tokens += sum(len(out.outputs[0].token_ids) for out in outputs)
         #Keep results
         results = [
             self.parser.to_result(out.outputs[0].token_ids)

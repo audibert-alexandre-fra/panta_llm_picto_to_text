@@ -5,6 +5,7 @@ import json
 import sys
 import traceback
 import logging
+import time
 
 from jsonschema import validate
 import jsonschema
@@ -340,6 +341,140 @@ Sequence:
 Candidates:
 {{candidates}}
 ''',
+
+    # LLM-generated first sequence (replaces the externally provided 'picto' seed;
+    # the seed's picto_ids stay in the candidate pool, unmarked).
+    "compose_picto": f'''You are translating a sentence into a pictogram sequence for Augmentative and
+Alternative Communication (AAC). The reader only sees the pictograms, in order, so the sequence
+must let them recover the meaning of the sentence on its own.
+
+Each candidate below comes from a pictogram lexicon and carries a `lemma` (a short, often
+ambiguous label), usually a `definition` (what the pictogram means) and a `description` (what
+the pictogram actually shows — this is what the reader sees).
+
+GENERAL RULES
+1. The source text is always correct as written. Never reinterpret, correct, or paraphrase it.
+2. A pictogram sequence is not a word-for-word rendering: it carries the message with as few
+   pictograms as the meaning allows, but never drops a concept the message needs. Dropping a
+   needed concept is a worse error than keeping one pictogram too many.
+
+HOW TO BUILD THE SEQUENCE
+1. Split the sentence into its message units, in the order of the sentence: participants
+   (subject, object, key persons and things), the main predicate (action, state or sensation),
+   and the markers that change the meaning (negation, tense, question, location, direction,
+   agent, instrument, possession).
+2. For every unit, choose exactly one candidate:
+   - SEMANTIC FIT first: the `definition` must match the sense the sentence uses; the same
+     lemma can name unrelated senses.
+   - DEPICTION second: among fitting candidates, prefer the `description` the reader would
+     recognise fastest and that could only mean this.
+   - CONTEXT third: the depiction should fit the situation of the sentence.
+3. If no candidate names a unit exactly, take the closest candidate in the same domain (a
+   hypernym, a related symptom, the specialist or equipment involved) rather than leaving a gap.
+   Never pick a candidate that only shares a word root or substring with the unit.
+4. Leave out what carries no meaning on its own: articles, partitives, auxiliaries, copulas,
+   light verbs whose meaning is entirely in their complement (avoir faim, faire attention, il
+   fait beau), and purely grammatical prepositions (possessive 'de', 'à' before an indirect
+   object). Keep possessives, negation, causative verbs, the agent of a passive ('par'), and
+   prepositions that carry a relation ('avec', 'sans', 'dans', 'sur', 'sous', 'pour', 'contre').
+   A verb that is the only predicate of its clause is kept (aller bien, être fatigué when no
+   'tired' state exists).
+5. Represent tense as a time marker ('past', 'future') right before the verb in base form; add
+   nothing for the present tense.
+6. If the sentence is a question, end the sequence with the 'question' marker, even when it
+   contains an interrogative word.
+7. Courtesy formulas ('s'il vous plaît', 'merci') are message units: keep them when a
+   candidate exists.
+8. Keep the order of the sentence. Never output two pictograms for the same unit. Use only
+   picto_ids from the candidate list.
+
+EXAMPLES (candidate lists abridged)
+
+Text: "est-ce que ton chat a mangé les croquettes ?"
+Sequence: [{{"lemma": "your", "picto_id": "300"}}, {{"lemma": "cat", "picto_id": "301"}}, {{"lemma": "past", "picto_id": "302"}}, {{"lemma": "eat", "picto_id": "303"}}, {{"lemma": "pet food", "picto_id": "304"}}, {{"lemma": "question", "picto_id": "305"}}]
+(the possessive is kept; "est-ce que" and "les" carry nothing; "a" is absorbed by "past")
+
+Text: "la lettre a été envoyée par ma sœur"
+Sequence: [{{"lemma": "letter", "picto_id": "310"}}, {{"lemma": "past", "picto_id": "311"}}, {{"lemma": "send", "picto_id": "312"}}, {{"lemma": "by", "picto_id": "313"}}, {{"lemma": "my", "picto_id": "314"}}, {{"lemma": "sister", "picto_id": "315"}}]
+("par" introduces the agent: without it the reader cannot tell who sent what)
+
+Text: "je n'ai plus de mangues" (no candidate for "mango", but a "fruit" candidate exists)
+Sequence: [{{"lemma": "I", "picto_id": "320"}}, {{"lemma": "no more", "picto_id": "321"}}, {{"lemma": "fruit", "picto_id": "322"}}]
+(the closest available concept replaces the missing one instead of leaving the object out)
+
+Output a single JSON list with the schema:
+{json.dumps(schemas["lemma+picto"])}
+
+Original text (in {source_language}):
+{{text}}
+
+Candidates:
+{{candidates}}
+''',
+
+    # REPLACE + ADD + REMOVE merged into a single call.
+    "review_picto": f'''You are correcting a draft pictogram sequence for Augmentative and Alternative
+Communication (AAC). The reader only sees the pictograms, in order, so the final sequence must
+let them recover the meaning of the sentence on its own.
+
+Each entry carries a `lemma` (a short, often ambiguous label), usually a `definition` (what the
+pictogram means) and a `description` (what it actually shows — this is what the reader sees).
+
+GENERAL RULES
+1. The source text is always correct as written. Never reinterpret, correct, or paraphrase it.
+2. Dropping a concept the message needs is a worse error than keeping one pictogram too many.
+   When in doubt, keep.
+3. Use only picto_ids from the draft or the candidate list.
+
+Work through three passes, in this order, then output only the final sequence.
+
+PASS 1 — REPLACE wrong senses or poor depictions
+For each entry, decide what it renders in the sentence. Compare it with the candidates that
+could render the same fragment: SEMANTIC FIT first (the `definition` must match the sense the
+sentence uses), then DEPICTION (the `description` the reader recognises fastest and that could
+only mean this), then CONTEXT. Replace only when another candidate is clearly better; otherwise
+keep the draft entry.
+
+PASS 2 — ADD what the sentence cannot be understood without
+Check that every participant (subject, object, key persons and things), the main predicate,
+and every negation, tense, question, location, direction, agent ('par') or possession marker
+the text requires is present. If one is missing, insert the best candidate at its place in the
+sentence order. If no candidate names it exactly, take the closest one in the same domain rather
+than leaving a gap — but never one that only shares a word root or substring with it. Never add
+articles, auxiliaries, copulas or empty verbs. Most drafts need nothing added.
+
+PASS 3 — REMOVE what carries no meaning
+Remove articles, partitives, auxiliaries, repeated markers, purely grammatical prepositions
+(possessive 'de', 'à' before an indirect object), light verbs whose meaning is entirely in their
+complement (avoir faim, faire attention, il fait beau), entries with no basis in the text, and
+redundant qualifiers already visible in another pictogram. Never remove: possessives, negation,
+tense and question markers, causative verbs, the agent 'par', prepositions carrying a relation
+('avec', 'sans', 'dans', 'sur', 'pour', 'contre'), the participants, or a verb that is the only
+predicate of its clause. The 'question' marker always stays, at the end.
+
+Keep the sentence order. Never output two pictograms for the same concept.
+
+EXAMPLE
+Text: "le facteur a-t-il déposé un colis chez ta voisine ?"
+Draft: [{{"lemma": "postman", "picto_id": "400"}}, {{"lemma": "have", "picto_id": "401"}}, {{"lemma": "drop", "picto_id": "402", "description": "A glass falling from a hand and breaking on the floor."}}, {{"lemma": "a", "picto_id": "403"}}, {{"lemma": "at", "picto_id": "405"}}, {{"lemma": "neighbour", "picto_id": "406"}}, {{"lemma": "question", "picto_id": "407"}}]
+Candidates (abridged): [{{"lemma": "deliver", "picto_id": "408", "description": "A courier handing a box to a person at a door."}}, {{"lemma": "parcel", "picto_id": "404"}}, {{"lemma": "past", "picto_id": "409"}}, {{"lemma": "your", "picto_id": "410"}}]
+Final: [{{"lemma": "postman", "picto_id": "400"}}, {{"lemma": "past", "picto_id": "409"}}, {{"lemma": "deliver", "picto_id": "408"}}, {{"lemma": "parcel", "picto_id": "404"}}, {{"lemma": "at", "picto_id": "405"}}, {{"lemma": "your", "picto_id": "410"}}, {{"lemma": "neighbour", "picto_id": "406"}}, {{"lemma": "question", "picto_id": "407"}}]
+(pass 1: "drop" shows something falling, a different sense, replaced by "deliver"; pass 2: the
+object "parcel", the possessive "your" and the "past" marker were missing; pass 3: the auxiliary
+"have" and the article "a" go)
+
+Output a single JSON list with the schema:
+{json.dumps(schemas["lemma+picto"])}
+
+Original text (in {source_language}):
+{{text}}
+
+Draft:
+{{sequence}}
+
+Candidates:
+{{candidates}}
+''',
 }
 
 
@@ -407,6 +542,165 @@ def lemma_string(items):
     return ' '.join(item['lemma'].replace(' ', '_') for item in items)
 
 
+DRAFT_MODES = ('seed', 'llm')
+REVIEW_MODES = ('sequential', 'merged', 'remove', 'none')
+
+
+class Pipeline:
+    """Seeded text -> pictogram pipeline.
+
+    concepts (LLM) -> RAG -> first sequence -> review -> final sequence
+
+    draft='seed': the first sequence is the instance's 'picto' field, as is.
+    draft='llm' : the first sequence is generated by the LLM (COMPOSE) from the
+                  RAG candidates; the 'picto' field's ids are still injected
+                  into the candidate pool, unmarked.
+    review='sequential': REPLACE -> ADD -> REMOVE (3 LLM calls, original behaviour)
+    review='merged'    : one REVIEW call doing the three passes
+    review='remove'    : REMOVE only
+    review='none'      : the first sequence is the final one
+    """
+
+    def __init__(self, llm, matcher, descriptions, logger, draft='seed', review='sequential',
+                 rag_kbest=5, rag_max=100, reasoning='low', max_new_tokens=8192,
+                 text_column='text'):
+        assert draft in DRAFT_MODES, draft
+        assert review in REVIEW_MODES, review
+        self.llm, self.matcher, self.descriptions, self.logger = llm, matcher, descriptions, logger
+        self.draft, self.review = draft, review
+        self.rag_kbest, self.rag_max = rag_kbest, rag_max
+        self.reasoning, self.max_new_tokens = reasoning, max_new_tokens
+        self.text_column = text_column
+        self.timings = {}
+
+    def _generate(self, step, messages, schema):
+        start = time.perf_counter()
+        outputs = self.llm.inference_batch(messages, schema, max_new_tokens=self.max_new_tokens,
+                                           reasoning=self.reasoning, temperature=0.0)
+        self.timings[step] = self.timings.get(step, 0.0) + time.perf_counter() - start
+        return outputs
+
+    def _prompt(self, name, text, **fields):
+        content = prompts[name].replace("{text}", text)
+        for key, value in fields.items():
+            content = content.replace("{" + key + "}", json.dumps(value, ensure_ascii=False))
+        return [{"role": "user", "content": content}]
+
+    def concepts_and_candidates(self, states):
+        """Step 1 + 2: concept generation then RAG; seed ids injected into the pool."""
+        outputs = self._generate('concepts', [
+            [{"role": "user", "content": prompts["concepts_for_rag"] + s['text']}] for s in states
+        ], schemas["lemma+definition"])
+        kept, all_definitions = [], []
+        for s, (_, response) in zip(states, outputs):
+            try:
+                parsed = parse_json(response.strip())
+                assert len(parsed) > 0
+                validate(instance=parsed, schema=schemas["lemma+definition"])
+                all_definitions.append([x['lemma'] + ': ' + x['definition'] for x in parsed])
+                kept.append(s)
+            except Exception as e:
+                self.logger.error("Step 1 (concepts) parse error %s: %s", s['id'], e)
+        if not kept:
+            return []
+
+        start = time.perf_counter()
+        flat_definitions = [d for defs in all_definitions for d in defs]
+        flat_found = self.matcher.match(flat_definitions, kbest=self.rag_kbest)
+        offset = 0
+        for s, defs in zip(kept, all_definitions):
+            found = flat_found[offset:offset + len(defs)]
+            offset += len(defs)
+            seen, candidates = set(), []
+            for depth in range(self.rag_kbest):
+                for item in found:
+                    if item[depth]['picto_id'] not in seen:
+                        candidates.append(item[depth])
+                        seen.add(item[depth]['picto_id'])
+                    if len(candidates) >= self.rag_max: break
+                if len(candidates) >= self.rag_max: break
+            # The seed ids are always part of the pool (seed and llm draft modes alike).
+            resolved = self.matcher.lookup(s['instance'].get('picto', []))
+            injected = [p for p in resolved if p['picto_id'] not in seen]
+            candidates = (injected + candidates)[:max(self.rag_max, len(injected))]
+            s['seed'] = strip_descriptions(resolved)
+            s['candidates'] = enrich_with_descriptions(candidates, self.descriptions)
+            s['cand_dict'] = {c['picto_id']: c for c in s['candidates']}
+        self.timings['rag'] = self.timings.get('rag', 0.0) + time.perf_counter() - start
+        return kept
+
+    def _apply(self, step, states, prompt_name, fields_fn, subset_of_input=False):
+        """Run one LLM correction step; on failure the instance is dropped."""
+        outputs = self._generate(step, [
+            self._prompt(prompt_name, s['text'], **fields_fn(s)) for s in states
+        ], schemas["lemma+picto"])
+        kept = []
+        for s, (reasoning_text, response) in zip(states, outputs):
+            try:
+                parsed = parse_json(response)
+                assert len(parsed) > 0
+                validate(instance=parsed, schema=schemas["lemma+picto"])
+                ids = [p['picto_id'] for p in parsed]
+                allowed = {p['picto_id'] for p in s['sequence']} if subset_of_input else s['cand_dict']
+                assert all(i in allowed for i in ids), f"{step}: picto not allowed"
+                ids = collapse_consecutive_duplicates(ids, s['cand_dict'])
+                s['sequence'] = [{'lemma': s['cand_dict'][i]['lemma'], 'picto_id': i} for i in ids]
+                s['trace'][step] = lemma_string(s['sequence'])
+                kept.append(s)
+            except Exception as e:
+                self.logger.error("Step %s parse error %s: %s", step, s['id'], e)
+        return kept
+
+    def run(self, instances, ids):
+        states = [{'instance': inst, 'id': iid, 'text': inst[self.text_column], 'trace': {}}
+                  for inst, iid in zip(instances, ids)]
+        states = self.concepts_and_candidates(states)
+
+        if self.draft == 'seed':
+            seeded = []
+            for s in states:
+                if not s['seed']:
+                    self.logger.error("Instance %s: no proposed picto_id resolved, skipping", s['id'])
+                    continue
+                for p in s['seed']:
+                    s['cand_dict'].setdefault(p['picto_id'], p)
+                s['sequence'] = s['seed']
+                s['trace']['draft'] = lemma_string(s['sequence'])
+                seeded.append(s)
+            states = seeded
+        else:
+            states = self._apply('compose', states, 'compose_picto',
+                                 lambda s: {'candidates': s['candidates']})
+
+        described = lambda s: enrich_with_descriptions(s['sequence'], self.descriptions)
+        if self.review == 'sequential':
+            states = self._apply('replace', states, 'replace_picto',
+                                 lambda s: {'proposed': described(s), 'candidates': s['candidates']})
+            states = self._apply('add', states, 'add_picto',
+                                 lambda s: {'sequence': s['sequence'], 'candidates': s['candidates']})
+            states = self._apply('remove', states, 'remove_picto',
+                                 lambda s: {'sequence': s['sequence']}, subset_of_input=True)
+        elif self.review == 'merged':
+            states = self._apply('review', states, 'review_picto',
+                                 lambda s: {'sequence': described(s), 'candidates': s['candidates']})
+        elif self.review == 'remove':
+            states = self._apply('remove', states, 'remove_picto',
+                                 lambda s: {'sequence': s['sequence']}, subset_of_input=True)
+
+        results = []
+        for s in states:
+            out = dict(s['instance'])
+            out['pictos'] = [p['picto_id'] for p in s['sequence']]
+            out['tokens'] = lemma_string(s['sequence'])
+            out['id'] = s['id']
+            out['trace'] = json.dumps(s['trace'], ensure_ascii=False)
+            out['flags'] = {'do_rag': True, 'visual_review': True, 'draft': self.draft, 'review': self.review,
+                            'seeded_from_picto': True}
+            out['classe'] = s['instance'].get('classe', 'unknown')
+            results.append(out)
+        return results
+
+
 def main(
         output_path: str,
         model: str = 'openai/gpt-oss-120b',
@@ -416,8 +710,11 @@ def main(
         dataset_split: str = 'train',
         text_column: str = 'text',
         result_column: str = 'pictos',
+        draft: str = 'seed',
+        review: str = 'sequential',
         rag_kbest: int = 5,
         rag_max: int = 100,
+        batch_size: int = BATCH_SIZE,
         resume: bool = False,
         num_shards: int = 1,
         shard: int = 0,
@@ -432,10 +729,9 @@ def main(
         log_file: str = None,
         log_level: str = 'INFO',
     ):
-    logger = setup_logger(log_file, log_level)
-    logger.info("Starting llm_text2picto_review_visual_sequential_seeded")
-    logger.info("output_path=%s model=%s dataset_path=%s",
-                output_path, model, dataset_path)
+    logger = setup_logger(log_file, 'DEBUG' if debug else log_level)
+    logger.info("Starting llm_text2picto_review_visual_sequential_seeded draft=%s review=%s", draft, review)
+    logger.info("output_path=%s model=%s dataset_path=%s", output_path, model, dataset_path)
 
     if offline:
         os.environ["HF_HUB_OFFLINE"] = "1"
@@ -447,18 +743,11 @@ def main(
         base, ext = os.path.splitext(output_path)
         output_path = f"{base}_{shard}{ext}"
 
-    def log(*args):
-        if debug: print('DEBUG', *args, file=sys.stderr)
-
     assert num_shards >= 1
     assert shard >= 0 and shard < num_shards
 
-    log('schemas', json.dumps(schemas, indent=2, ensure_ascii=False))
-    log('prompts', json.dumps(prompts, indent=2, ensure_ascii=False))
-
     if descriptions_path is None:
         descriptions_path = str(Path(__file__).resolve().parents[2] / 'descriptions_cleaned.json')
-
     if os.path.exists(descriptions_path):
         descriptions = read_descriptions(descriptions_path)
         logger.info("Loaded %d visual descriptions from %s", len(descriptions), descriptions_path)
@@ -466,249 +755,57 @@ def main(
         descriptions = {}
         logger.warning("Descriptions file not found at %s, visual review rules will not apply", descriptions_path)
 
-    llm = llm_backend.Backend.for_name(backend, model, max_length=max_length, reasoning_parser=reasoning_parser, gpu_memory_utilization=0.95)
-
+    llm = llm_backend.Backend.for_name(backend, model, max_length=max_length, reasoning_parser=reasoning_parser,
+                                       gpu_memory_utilization=gpu_memory_utilization)
     matcher = Matcher(matcher_model, device='cpu')
     logger.info("Matcher loaded from %s", matcher_model)
 
     if dataset_path.endswith('.parquet'):
-        instances = Dataset.from_parquet(dataset_path)
+        instances = list(Dataset.from_parquet(dataset_path))
     elif dataset_path.endswith('.json'):
-        instances = read_json(dataset_path)
-        instances = instances[shard::num_shards]
+        instances = read_json(dataset_path)[shard::num_shards]
     else:
-        instances = load_dataset(dataset_path, split=dataset_split).shard(num_shards, shard)
-
+        instances = list(load_dataset(dataset_path, split=dataset_split).shard(num_shards, shard))
     logger.info("Dataset loaded: %d instances", len(instances))
 
-    # This pipeline needs a starting sequence for every instance: there is no
-    # from-scratch DRAFT step here, unlike llm_text2picto_review_visual_sequential.py.
-    instances_with_picto = [inst for inst in instances if inst.get('picto')]
-    skipped = len(instances) - len(instances_with_picto)
-    if skipped:
-        logger.info("Skipped %d instances with empty/missing picto field", skipped)
-    instances = instances_with_picto
-
+    # Both draft modes need the 'picto' field: as the first sequence (seed) or
+    # as ids injected into the candidate pool (llm).
+    instances = [inst for inst in instances if inst.get('picto')]
     if not instances:
         logger.warning("No instances with picto field, nothing to do")
         return
 
-    processed = []
-    done = set()
+    pipeline = Pipeline(llm, matcher, descriptions, logger, draft=draft, review=review,
+                        rag_kbest=rag_kbest, rag_max=rag_max, reasoning=reasoning, text_column=text_column)
 
+    processed, done = [], set()
     if resume and os.path.exists(output_path):
         processed = list(Dataset.from_parquet(output_path))
-        for instance in processed:
-            done.add(instance['id'])
+        done = {instance['id'] for instance in processed}
         logger.info("Resume mode: %d already done", len(done))
 
     def save(processed):
-        saved = Dataset.from_list(processed)
-        saved.to_parquet(output_path)
+        Dataset.from_list(processed).to_parquet(output_path)
 
-    batches = [instances[i:i+BATCH_SIZE] for i in range(0, len(instances), BATCH_SIZE)]
-    success = num = 0
-    progress_bar = tqdm(batches)
-    for batch_id, progress_batch in enumerate(progress_bar):
-        instance_ids = [f'{dataset_path}:{dataset_split}:{batch_id * BATCH_SIZE + i}' for i, _ in enumerate(progress_batch)]
-        batch = [(iid, b) for iid, b in zip(instance_ids, progress_batch) if iid not in done]
-        if not batch: continue
-        instance_ids, batch = zip(*batch)
-        instance_ids, batch = list(instance_ids), list(batch)
-
-        try:
-            # Step 1: generate concept candidates (lemma + definition)
-            messages = [
-                [{
-                "role": "user",
-                "content": prompts["concepts_for_rag"] + instance[text_column],
-            }] for instance in batch
-            ]
-
-            responses = [r[1] for r in llm.inference_batch(messages, schemas["lemma+definition"], reasoning=reasoning, temperature=0.0)]
-            all_definitions = []
-            valid_batch = []
-            valid_instance_ids = []
-            for instance, instance_id, response in zip(batch, instance_ids, responses):
-                try:
-                    response = response.strip()
-                    parsed = parse_json(response)
-                    assert len(parsed) > 0
-                    validate(instance=parsed, schema=schemas["lemma+definition"])
-                    all_definitions.append([x['lemma'] + ': ' + x['definition'] for x in parsed])
-                    valid_batch.append(instance)
-                    valid_instance_ids.append(instance_id)
-                except Exception as e:
-                    logger.error("Step 1 (concepts) parse error %s: %s", instance_id, e)
-
-            batch, instance_ids = valid_batch, valid_instance_ids
-            if not batch:
-                logger.warning("All instances in batch %d failed step 1, skipping", batch_id)
-                continue
-
-            # Step 2: RAG matching — find candidate pictograms in the lexicon
-            # (definition embeddings only; visual descriptions are never used for retrieval)
-            all_lengths = [len(defs) for defs in all_definitions]
-            flat_definitions = [d for defs in all_definitions for d in defs]
-
-            flat_found = matcher.match(flat_definitions, kbest=rag_kbest)
-            offset = 0
-            all_found = []
-            for length in all_lengths:
-                all_found.append(flat_found[offset:offset+length])
-                offset += length
-            batch_candidates = []
-            for found in all_found:
-                seen = set()
-                candidates = []
-                for depth in range(rag_kbest):
-                    for item in found:
-                        if item[depth]['picto_id'] not in seen:
-                            candidates.append(item[depth])
-                            seen.add(item[depth]['picto_id'])
-                        if len(candidates) >= rag_max: break
-                    if len(candidates) >= rag_max: break
-                batch_candidates.append(candidates)
-
-            # Step 2.5: SEED — the proposed sequence given in the instance's 'picto' field
-            # is used as-is as the first proposition (no from-scratch DRAFT step). Its
-            # picto_ids are also injected into the candidate pool so REPLACE/ADD can find
-            # their full lemma/definition and any instance whose picto_ids cannot be
-            # resolved by the matcher is skipped, since there is nothing to seed from.
-            draft_batch, draft_ids, draft_candidates, draft_result = [], [], [], []
-            for instance, instance_id, candidates in zip(batch, instance_ids, batch_candidates):
-                proposed_ids = instance.get('picto', [])
-                resolved = matcher.lookup(proposed_ids)
-                if not resolved:
-                    logger.error("Instance %s: none of the proposed picto_ids resolved in the lexicon, skipping", instance_id)
-                    continue
-                seen = {c['picto_id'] for c in candidates}
-                injected = [p for p in resolved if p['picto_id'] not in seen]
-                if injected:
-                    candidates = injected + candidates
-                    if len(candidates) > rag_max:
-                        candidates = candidates[:rag_max]
-                pictos = strip_descriptions(resolved)
-                draft_batch.append(instance)
-                draft_ids.append(instance_id)
-                draft_candidates.append(candidates)
-                draft_result.append(pictos)
-
-            if not draft_batch:
-                logger.warning("All instances in batch %d failed SEED, skipping", batch_id)
-                continue
-
-            # Attach visual descriptions now that we have concrete picto_ids —
-            # REPLACE and ADD need them.
-            batch = draft_batch
-            instance_ids = draft_ids
-            batch_candidates = [enrich_with_descriptions(c, descriptions) for c in draft_candidates]
-            batch_proposed = [enrich_with_descriptions(p, descriptions) for p in draft_result]
-            candidates_as_dict = [{c['picto_id']: c for c in candidates} for candidates in batch_candidates]
-
-            # Step 3a: REPLACE — swap wrong-sense or poorly-depicted pictograms only.
-            messages = [
-                [{"role": "user", "content": prompts["replace_picto"]
-                    .replace("{text}", instance[text_column])
-                    .replace("{proposed}", json.dumps(proposed, ensure_ascii=False))
-                    .replace("{candidates}", json.dumps(candidates, ensure_ascii=False))}]
-                for instance, proposed, candidates in zip(batch, batch_proposed, batch_candidates)
-            ]
-            outputs = llm.inference_batch(messages, schemas["lemma+picto"], max_new_tokens=8192, reasoning=reasoning, temperature=0.0)
-
-            replace_batch, replace_ids, replace_candidates, replace_result = [], [], [], []
-            for instance, instance_id, proposed, candidates, cand_dict, (reasoning_text, response) in zip(
-                    batch, instance_ids, batch_proposed, batch_candidates, candidates_as_dict, outputs):
-                try:
-                    parsed = parse_json(response)
-                    validate(instance=parsed, schema=schemas["lemma+picto"])
-                    pictos = strip_descriptions(parsed)
-                    assert all(p['picto_id'] in cand_dict for p in pictos), "picto not found in candidates"
-                    replace_batch.append(instance)
-                    replace_ids.append(instance_id)
-                    replace_candidates.append(candidates)
-                    replace_result.append(pictos)
-                except Exception as e:
-                    logger.error("Step 3a (REPLACE) parse error %s: %s", instance_id, e)
-
-            if not replace_batch:
-                logger.warning("All instances in batch %d failed REPLACE, skipping", batch_id)
-                continue
-
-            # Step 3b: ADD — fill genuine gaps.
-            messages = [
-                [{"role": "user", "content": prompts["add_picto"]
-                    .replace("{text}", instance[text_column])
-                    .replace("{sequence}", json.dumps(sequence, ensure_ascii=False))
-                    .replace("{candidates}", json.dumps(candidates, ensure_ascii=False))}]
-                for instance, sequence, candidates in zip(replace_batch, replace_result, replace_candidates)
-            ]
-            outputs = llm.inference_batch(messages, schemas["lemma+picto"], max_new_tokens=8192, reasoning=reasoning, temperature=0.0)
-
-            add_batch, add_ids, add_result = [], [], []
-            for instance, instance_id, sequence, candidates, (reasoning_text, response) in zip(
-                    replace_batch, replace_ids, replace_result, replace_candidates, outputs):
-                cand_dict = {c['picto_id']: c for c in candidates}
-                for p in sequence:
-                    cand_dict.setdefault(p['picto_id'], p)
-                try:
-                    parsed = parse_json(response)
-                    assert len(parsed) > 0
-                    validate(instance=parsed, schema=schemas["lemma+picto"])
-                    pictos = [x['picto_id'] for x in parsed]
-                    assert all(picto in cand_dict for picto in pictos), "picto not found"
-                    pictos = collapse_consecutive_duplicates(pictos, cand_dict)
-                    add_batch.append(instance)
-                    add_ids.append(instance_id)
-                    add_result.append([{'lemma': cand_dict[p]['lemma'], 'picto_id': p} for p in pictos])
-                except Exception as e:
-                    logger.error("Step 3b (ADD) parse error %s: %s", instance_id, e)
-
-            if not add_batch:
-                logger.warning("All instances in batch %d failed ADD, skipping", batch_id)
-                continue
-
-            # Step 3c: REMOVE — drop unneeded pictograms; final output.
-            messages = [
-                [{"role": "user", "content": prompts["remove_picto"]
-                    .replace("{text}", instance[text_column])
-                    .replace("{sequence}", json.dumps(sequence, ensure_ascii=False))}]
-                for instance, sequence in zip(add_batch, add_result)
-            ]
-            outputs = llm.inference_batch(messages, schemas["lemma+picto"], max_new_tokens=8192, reasoning=reasoning, temperature=0.0)
-
-            for instance, instance_id, sequence, (reasoning_text, response) in zip(
-                    add_batch, add_ids, add_result, outputs):
-                cand_dict = {p['picto_id']: p for p in sequence}
-                try:
-                    parsed = parse_json(response)
-                    assert len(parsed) > 0
-                    validate(instance=parsed, schema=schemas["lemma+picto"])
-                    pictos = strip_descriptions(parsed)
-                    input_ids = {p['picto_id'] for p in sequence}
-                    assert all(p['picto_id'] in input_ids for p in pictos), "REMOVE introduced a new picto_id"
-                    pictos_ids = [p['picto_id'] for p in pictos]
-                    tokens = [cand_dict[x]['lemma'].replace(' ', '_') for x in pictos_ids]
-                    out = instance.copy()
-                    out[result_column] = pictos_ids
-                    out['tokens'] = ' '.join(tokens)
-                    out['id'] = instance_id
-                    out['flags'] = {'do_rag': True, 'visual_review': True, 'sequential_review': True, 'draft_from_rag': False, 'seeded_from_picto': True}
-                    out["classe"] = instance.get("classe", "unknown")
-                    processed.append(out)
-                    success += 1
-                except Exception as e:
-                    logger.error("Step 3c (REMOVE) parse error %s: %s", instance_id, e)
-
-        except (json.JSONDecodeError, UnicodeDecodeError, AssertionError, jsonschema.exceptions.ValidationError) as e:
-            logger.error('Pipeline error for batch %d: %s', batch_id, e)
-            traceback.print_exc()
+    num = 0
+    for start in tqdm(range(0, len(instances), batch_size)):
+        batch = instances[start:start + batch_size]
+        ids = [f'{dataset_path}:{dataset_split}:{start + i}' for i in range(len(batch))]
+        todo = [(i, b) for i, b in zip(ids, batch) if i not in done]
+        if not todo:
+            continue
+        ids, batch = map(list, zip(*todo))
+        for out in pipeline.run(batch, ids):
+            if result_column != 'pictos':
+                out[result_column] = out.pop('pictos')
+            logger.debug("%s -> %s", out[text_column], out['tokens'])
+            processed.append(out)
         num += 1
         if num % save_every == 0:
             save(processed)
             logger.info("Saved checkpoint at %d instances", len(processed))
-        progress_bar.set_postfix({'ok': success / num})
-    logger.info("Done: %d/%d successful", success, num)
+    logger.info("Done: %d/%d successful; step timings (s): %s", len(processed), len(instances),
+                json.dumps({k: round(v, 1) for k, v in pipeline.timings.items()}))
     save(processed)
     llm.cleanup()
 
