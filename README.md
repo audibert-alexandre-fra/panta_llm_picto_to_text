@@ -1,35 +1,51 @@
 ## Translating text to pictograms
 
-Llm_text2picto generates pictograms using a sequence of prompts. It starts from a hugginface dataset or parquet file with a column `text` and adds a column `pictos` with the result. There are two methods:
-1) generate a sequence of (lemma, definition) pairs and match them to pictograms using a lexicon containing definitions 
-2) generate a set of (lemma, definition) pairs, then retrieve a set of pictogram instances and select the final sequence in a second step
-Optionaly, the model may generate an evaluation using a predefined rubric
+The scripts translate French sentences into ARASAAC pictogram sequences for Augmentative and
+Alternative Communication (AAC) by correcting a proposed (seed) sequence. Each input instance
+has a `text` field and a `picto` field (list of ARASAAC ids, the seed); the output parquet adds
+a `pictos` column with the corrected sequence.
 
+Two systems, which share the first steps (`src/llmtext2picto/pipeline.py`):
+1. CONCEPTS: the LLM lists (lemma, definition) concepts for the text, in English;
+2. RAG: the matcher retrieves the closest pictograms for each concept;
+3. SEED: the `picto` field is the first sequence; its ids are added to the candidates.
+
+They differ in how the seed is corrected, using the candidates' definitions and visual
+descriptions (`descriptions_cleaned.json`):
+* `text2picto_sequential.py`: REPLACE -> ADD -> REMOVE, one LLM call per operation;
+* `text2picto_merged.py`: one REVIEW call doing the three passes, followed by a rule that
+  renders "ne ... plus" as a single negation pictogram. About twice as fast.
+
+The docstring at the top of each script describes the system in detail.
+
+Run from `src/llmtext2picto/`:
 ```
-python llm_text2picto.py childes-fra-train_picto.parquet --model openai/gpt-oss-20b --dataset_path childes-fra-train.parquet --do_rag --do_eval
+python text2picto_merged.py output.parquet --dataset_path input.json --model openai/gpt-oss-120b
+python text2picto_sequential.py output.parquet --dataset_path input.json --model openai/gpt-oss-120b
 ```
 
-Options:
-* output_path: str, path for the parquet output file
+Options (both scripts, see `python text2picto_merged.py --help`):
+* output_path: str, parquet output file
 * model: str = 'openai/gpt-oss-120b', huggingface id
-* matcher_model: str = 'matcher.pt',
-* dataset_path: str = 'Propicto/propicto-commonvoice', name of huggigface dataset or path to parquet file
-* dataset_split: str = 'validation', dataset split
-* text_column: str = 'text', column from which text is extracted
-* result_column: str = 'pictos', column where the result is stored
-* do_rag: bool = False, whether or not to apply the RAG approach (number 2)
-* do_eval: bool = False, whether or not to generate a set of ratings
-* rag_kbest: int = 3, depth of kbest for RAG (for each lemma, the k most similar pictograms are retrieved)
-* resume: bool = False, resume from existing parquet if it exists
-* num_shards: int = 1, shard the dataset in n subsets and select one of the subset with shard
-* shard: int = 0, select n-th subset if num_shards > 1 (from 0 to n-1)
-* save_every: int = 100, save output parquet every n instances (useful for --resume)
-* debug: bool = False, add verbose debugging
-* reasoning: str = 'low', reasoning profile if the model supports it
-* reasoning_parser: str = 'gpt-oss', reasoning parser for the backend
-* backend: str = 'vllm', llm backend from ['vllm', 'transformers', 'llama-cpp'], vllm is fastest
+* matcher_model: str = 'matcher.pt'; matcher_device: str = 'cpu' (the GPU is kept for the LLM)
+* descriptions_path: str = None, visual descriptions (defaults to `descriptions_cleaned.json` at the repo root)
+* dataset_path: str, `.json` or `.parquet` file, or huggingface dataset id; dataset_split: str = 'train'
+* text_column: str = 'text'; result_column: str = 'pictos'
+* rag_kbest: int = 5, pictograms retrieved per concept; rag_max: int = 100, candidates per sentence
+* batch_size: int = 32
+* resume: bool = False, skip the instances already in the output file; save_every: int = 10 batches
+* num_shards: int = 1, shard: int = 0, process one subset of the dataset
+* reasoning: str = 'low'; reasoning_parser: str = 'gpt-oss' ('chatml', 'gemma4')
+* backend: str = 'vllm' ('transformers', 'llama-cpp' is not functional)
+* max_length: int = 16384; gpu_memory_utilization: float = 0.95
+* offline: bool = False, load the model from `src/llmtext2picto/models/<model>`
+* debug / log_file / log_level: logging
 
-Prompts and json schemas are documented at the start of llm_text2picto.py
+Output columns: the input columns, `pictos`, `tokens` (lemmas of the final sequence), `id`
+(`dataset_path:split:index`, used by `--resume`), `trace` (JSON, the sequence after each step),
+`flags` and `classe`.
+
+Prompts and JSON schemas are at the start of each script (concepts prompt in `pipeline.py`).
 
 ## LLM backend
 

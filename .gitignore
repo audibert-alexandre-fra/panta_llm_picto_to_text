@@ -7,9 +7,10 @@ src/llmtext2picto/model/*
 **.parquet
 *.pt
 **/*.sh
-*.sh*.egg-info/
+*.egg-info/
 *.out
 *.err
 *.log
 **/logs_slurm/
 **/logs_local/
+**.pdf
