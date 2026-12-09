@@ -14,3 +14,5 @@ src/llmtext2picto/model/*
 **/logs_slurm/
 **/logs_local/
 **.pdf
+rapport.txt
+todo.md
