@@ -18,10 +18,62 @@ descriptions (`descriptions_cleaned.json`):
 
 The docstring at the top of each script describes the system in detail.
 
-Run from `src/llmtext2picto/`:
+## Command line usage
+
+Setup (Python 3.11, `uv`), then fetch `matcher.pt` with git-lfs (see Matcher below):
 ```
-python text2picto_merged.py output.parquet --dataset_path input.json --model openai/gpt-oss-120b
-python text2picto_sequential.py output.parquet --dataset_path input.json --model openai/gpt-oss-120b
+uv sync
+source .venv/bin/activate
+cd src/llmtext2picto        # the scripts must be run from this directory
+```
+
+Input: a `.json` file (list of objects), a `.parquet` file or a huggingface dataset id. Each
+instance needs a `text` field and a seed `picto` field; instances without `picto` are skipped.
+```
+[
+  {"text": "avez-vous très mal au ventre ?", "picto": [32761, 7307, 28765, 7217]},
+  ...
+]
+```
+
+Merged system (one review call, "ne ... plus" rule):
+```
+python text2picto_merged.py output_merged.parquet \
+    --dataset_path input.json \
+    --model openai/gpt-oss-120b
+```
+
+Sequential system (REPLACE -> ADD -> REMOVE):
+```
+python text2picto_sequential.py output_sequential.parquet \
+    --dataset_path input.json \
+    --model openai/gpt-oss-120b
+```
+
+Both scripts take the same options. Common variants:
+```
+# huggingface dataset instead of a local file
+python text2picto_merged.py out.parquet --dataset_path Propicto/propicto-commonvoice --dataset_split train
+
+# long run: checkpoint every 10 batches and resume after an interruption (same dataset_path/split)
+python text2picto_merged.py out.parquet --dataset_path input.json --resume --save_every 10
+
+# split the data over 4 jobs/GPUs (here job 0), one output file per shard
+python text2picto_merged.py out_0.parquet --dataset_path input.json --num_shards 4 --shard 0
+
+# model stored locally in src/llmtext2picto/models/<model>, no Hub access
+python text2picto_merged.py out.parquet --dataset_path input.json --offline
+
+# other model family: the reasoning parser must match its chat format
+python text2picto_merged.py out.parquet --dataset_path input.json --model <model> --reasoning_parser chatml
+
+# without vLLM (slower)
+python text2picto_merged.py out.parquet --dataset_path input.json --backend transformers
+```
+
+Read the result:
+```
+python -c "import pandas as pd; print(pd.read_parquet('output_merged.parquet')[['text', 'tokens', 'pictos']])"
 ```
 
 Options (both scripts, see `python text2picto_merged.py --help`):
